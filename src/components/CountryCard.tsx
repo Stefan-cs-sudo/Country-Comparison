@@ -44,7 +44,11 @@ export function CountryCard({
       )}
 
       <CardContent sx={{ flex: 1 }}>
-        <Stack direction="row" justifyContent="space-between" alignItems="flex-start" spacing={1}>
+        <Stack
+          direction="row"
+          spacing={1}
+          sx={{ justifyContent: 'space-between', alignItems: 'flex-start' }}
+        >
           <Typography
             variant="h6"
             component={Link}

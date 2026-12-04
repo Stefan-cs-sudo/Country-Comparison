@@ -14,8 +14,8 @@ export interface RawCountry {
   subregion?: string;
   population?: number;
   area?: number;
-  currencies?: Record<string, { name?: string; symbol?: string }>;
-  languages?: Record<string, string>;
+  currencies?: Record<string, { name?: string; symbol?: string } | undefined>;
+  languages?: Record<string, string | undefined>;
 }
 
 export interface Country {

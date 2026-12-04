@@ -41,8 +41,8 @@ export function ComparisonTable({ countries, onRemove }: ComparisonTableProps) {
             <TableCell sx={{ fontWeight: 700, width: 170 }}>Metric</TableCell>
             {countries.map((country) => (
               <TableCell key={country.code} sx={{ minWidth: 200 }}>
-                <Stack direction="row" justifyContent="space-between" alignItems="center">
-                  <Stack direction="row" spacing={1} alignItems="center">
+                <Stack direction="row" sx={{ justifyContent: 'space-between', alignItems: 'center' }}>
+                  <Stack direction="row" spacing={1} sx={{ alignItems: 'center' }}>
                     <Box
                       component="img"
                       src={country.flagUrl}
@@ -51,10 +51,9 @@ export function ComparisonTable({ countries, onRemove }: ComparisonTableProps) {
                     />
                     <Typography
                       variant="subtitle1"
-                      fontWeight={700}
                       component={Link}
                       to={`/country/${country.code}`}
-                      sx={{ color: 'text.primary', textDecoration: 'none' }}
+                      sx={{ color: 'text.primary', textDecoration: 'none', fontWeight: 700 }}
                     >
                       {country.commonName}
                     </Typography>
@@ -94,7 +93,7 @@ export function ComparisonTable({ countries, onRemove }: ComparisonTableProps) {
             <TableCell sx={{ fontWeight: 600 }}>Population</TableCell>
             {countries.map((c) => (
               <TableCell key={c.code}>
-                <Typography variant="body2" fontWeight={600}>
+                <Typography variant="body2" sx={{ fontWeight: 600 }}>
                   {formatPopulationCompact(c.population)} ({formatNumber(c.population)})
                 </Typography>
                 <LinearProgress
@@ -110,7 +109,7 @@ export function ComparisonTable({ countries, onRemove }: ComparisonTableProps) {
             <TableCell sx={{ fontWeight: 600 }}>Area</TableCell>
             {countries.map((c) => (
               <TableCell key={c.code}>
-                <Typography variant="body2" fontWeight={600}>
+                <Typography variant="body2" sx={{ fontWeight: 600 }}>
                   {formatArea(c.areaKm2)}
                 </Typography>
                 <LinearProgress

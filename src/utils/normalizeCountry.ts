@@ -8,12 +8,14 @@ export function normalizeCountry(raw: RawCountry): Country {
 
   const currencies = raw.currencies
     ? Object.entries(raw.currencies).map(([code, details]) => {
-        const label = details.name ?? code;
-        return details.symbol ? `${label} (${details.symbol})` : label;
+        const label = details?.name ?? code;
+        return details?.symbol ? `${label} (${details.symbol})` : label;
       })
     : [];
 
-  const languages = raw.languages ? Object.values(raw.languages).filter(Boolean) : [];
+  const languages = raw.languages
+    ? Object.values(raw.languages).filter((language): language is string => Boolean(language))
+    : [];
 
   return {
     code: raw.cca3.toUpperCase(),
