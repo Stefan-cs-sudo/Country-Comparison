@@ -33,3 +33,9 @@ export interface Country {
   currencies: string[];
   languages: string[];
 }
+
+export interface ShortlistEntry {
+  code: string;
+  note: string;
+  savedAt: string;
+}
