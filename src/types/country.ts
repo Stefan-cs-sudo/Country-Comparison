@@ -1,3 +1,22 @@
+export interface RawCountry {
+  cca3: string;
+  name?: {
+    common?: string;
+    official?: string;
+  };
+  flags?: {
+    svg?: string;
+    png?: string;
+    alt?: string;
+  };
+  capital?: string[];
+  region?: string;
+  subregion?: string;
+  population?: number;
+  area?: number;
+  currencies?: Record<string, { name?: string; symbol?: string }>;
+  languages?: Record<string, string>;
+}
 
 export interface Country {
   code: string;

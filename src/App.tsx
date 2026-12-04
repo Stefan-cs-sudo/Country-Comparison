@@ -1,13 +1,21 @@
-import { useState } from 'react'
-import './App.css'
+// src/App.tsx
+import { BrowserRouter, Route, Routes } from 'react-router';
 
-function App() {
 
+export function AppRoutes() {
   return (
-    <>
-         
-    </>
-  )
+    
+      <Routes>
+
+      </Routes>
+
+  );
 }
 
-export default App
+export default function App() {
+  return (
+    <BrowserRouter>
+      <AppRoutes />
+    </BrowserRouter>
+  );
+}

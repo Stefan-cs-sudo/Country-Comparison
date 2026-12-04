@@ -1,0 +1,44 @@
+{
+  "presets": [
+    { "label": "Senegal vs France vs Japan", "codes": ["SEN", "FRA", "JPN"] },
+    { "label": "Brazil vs Canada", "codes": ["BRA", "CAN"] }
+  ],
+  "fallbackCountries": [
+    {
+      "cca3": "SEN",
+      "name": { "common": "Senegal", "official": "Republic of Senegal" },
+      "flags": { "svg": "https://flagcdn.com/sn.svg", "alt": "Flag of Senegal" },
+      "capital": ["Dakar"],
+      "region": "Africa",
+      "subregion": "Western Africa",
+      "population": 18593258,
+      "area": 196722,
+      "currencies": { "XOF": { "name": "West African CFA franc", "symbol": "Fr" } },
+      "languages": { "fra": "French" }
+    },
+    {
+      "cca3": "FRA",
+      "name": { "common": "France", "official": "French Republic" },
+      "flags": { "svg": "https://flagcdn.com/fr.svg", "alt": "Flag of France" },
+      "capital": ["Paris"],
+      "region": "Europe",
+      "subregion": "Western Europe",
+      "population": 68373433,
+      "area": 551695,
+      "currencies": { "EUR": { "name": "Euro", "symbol": "€" } },
+      "languages": { "fra": "French" }
+    },
+    {
+      "cca3": "JPN",
+      "name": { "common": "Japan", "official": "Japan" },
+      "flags": { "svg": "https://flagcdn.com/jp.svg", "alt": "Flag of Japan" },
+      "capital": ["Tokyo"],
+      "region": "Asia",
+      "subregion": "Eastern Asia",
+      "population": 124500000,
+      "area": 377930,
+      "currencies": { "JPY": { "name": "Japanese yen", "symbol": "¥" } },
+      "languages": { "jpn": "Japanese" }
+    }
+  ]
+}
