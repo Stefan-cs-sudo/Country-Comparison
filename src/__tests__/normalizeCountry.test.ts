@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { normalizeCountry } from '../utils/normalizeCountry';
+import { normalizeCountry, normalizeV5Country } from '../utils/normalizeCountry';
 import { formatArea, formatDensity, formatPopulationCompact } from '../utils/formatters';
 
 describe('normalizeCountry', () => {
@@ -37,6 +37,33 @@ describe('normalizeCountry', () => {
     expect(result.languages).toEqual([]);
     expect(result.densityPerKm2).toBeNull();
     expect(result.flagAlt).toBe('Flag of Antarctica');
+  });
+});
+
+describe('normalizeV5Country', () => {
+  it('maps REST Countries v5 records into the app country model', () => {
+    const result = normalizeV5Country({
+      names: { common: 'Senegal', official: 'Republic of Senegal' },
+      codes: { alpha_3: 'SEN' },
+      flag: {
+        url_svg: 'https://flags.restcountries.com/v5/svg/sn.svg',
+        description: 'Flag of Senegal',
+      },
+      capitals: [{ name: 'Dakar' }],
+      region: 'Africa',
+      subregion: 'Western Africa',
+      population: 18593258,
+      area: { kilometers: 196722 },
+      currencies: [{ code: 'XOF', name: 'West African CFA franc', symbol: 'Fr' }],
+      languages: [{ iso639_3: 'fra', name: 'French' }],
+    });
+
+    expect(result.code).toBe('SEN');
+    expect(result.flagUrl).toContain('/v5/svg/sn.svg');
+    expect(result.capitals).toEqual(['Dakar']);
+    expect(result.currencies).toEqual(['West African CFA franc (Fr)']);
+    expect(result.languages).toEqual(['French']);
+    expect(result.densityPerKm2).toBeCloseTo(94.5, 1);
   });
 });
 

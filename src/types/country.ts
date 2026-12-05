@@ -18,6 +18,37 @@ export interface RawCountry {
   languages?: Record<string, string | undefined>;
 }
 
+export interface RestCountriesV5Record {
+  names?: {
+    common?: string;
+    official?: string;
+  };
+  codes?: {
+    alpha_3?: string;
+  };
+  flag?: {
+    url_svg?: string;
+    url_png?: string;
+    description?: string;
+  };
+  capitals?: Array<{ name?: string }>;
+  region?: string;
+  subregion?: string;
+  population?: number;
+  area?: {
+    kilometers?: number;
+  };
+  currencies?: Array<{
+    code?: string;
+    name?: string;
+    symbol?: string;
+  }>;
+  languages?: Array<{
+    iso639_3?: string;
+    name?: string;
+  }>;
+}
+
 export interface Country {
   code: string;
   commonName: string;

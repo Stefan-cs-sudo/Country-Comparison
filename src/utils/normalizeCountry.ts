@@ -1,4 +1,4 @@
-import type { Country, RawCountry } from '../types/country';
+import type { Country, RawCountry, RestCountriesV5Record } from '../types/country';
 
 export function normalizeCountry(raw: RawCountry): Country {
   const commonName = raw.name?.common?.trim() || 'Unknown country';
@@ -32,4 +32,43 @@ export function normalizeCountry(raw: RawCountry): Country {
     currencies,
     languages,
   };
+}
+
+export function normalizeV5Country(raw: RestCountriesV5Record): Country {
+  const code = raw.codes?.alpha_3;
+  if (!code) {
+    throw new Error('REST Countries v5 returned a country without an alpha-3 code.');
+  }
+
+  const currencies = Object.fromEntries(
+    (raw.currencies ?? [])
+      .filter((currency): currency is typeof currency & { code: string } => Boolean(currency.code))
+      .map(({ code: currencyCode, name, symbol }) => [
+        currencyCode,
+        { name, symbol },
+      ]),
+  );
+  const languages = Object.fromEntries(
+    (raw.languages ?? []).map((language, index) => [
+      language.iso639_3 || String(index),
+      language.name,
+    ]),
+  );
+
+  return normalizeCountry({
+    cca3: code,
+    name: raw.names,
+    flags: {
+      svg: raw.flag?.url_svg,
+      png: raw.flag?.url_png,
+      alt: raw.flag?.description,
+    },
+    capital: raw.capitals?.map(({ name }) => name ?? '').filter(Boolean),
+    region: raw.region,
+    subregion: raw.subregion,
+    population: raw.population,
+    area: raw.area?.kilometers,
+    currencies,
+    languages,
+  });
 }

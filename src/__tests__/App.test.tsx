@@ -1,3 +1,4 @@
+/* oxlint-disable react/react-in-jsx-scope */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -17,6 +18,37 @@ function renderAt(route: string) {
   );
 }
 
+function countriesApiResponse() {
+  const objects = starterData.fallbackCountries.map((country) => ({
+    names: country.name,
+    codes: { alpha_3: country.cca3 },
+    flag: {
+      url_svg: country.flags?.svg,
+      description: country.flags?.alt,
+    },
+    capitals: (country.capital ?? []).map((name) => ({ name })),
+    region: country.region,
+    subregion: country.subregion,
+    population: country.population,
+    area: { kilometers: country.area },
+    currencies: Object.entries(country.currencies ?? {}).map(([code, currency]) => ({
+      code,
+      ...currency,
+    })),
+    languages: Object.entries(country.languages ?? {}).map(([iso639_3, name]) => ({
+      iso639_3,
+      name,
+    })),
+  }));
+
+  return {
+    data: {
+      objects,
+      meta: { total: objects.length, count: objects.length, limit: 100, offset: 0, more: false },
+    },
+  };
+}
+
 describe('Country Comparison App', () => {
   beforeEach(() => {
     window.localStorage.clear();
@@ -24,7 +56,7 @@ describe('Country Comparison App', () => {
       'fetch',
       vi.fn().mockResolvedValue({
         ok: true,
-        json: async () => starterData.fallbackCountries,
+        json: async () => countriesApiResponse(),
       }),
     );
   });

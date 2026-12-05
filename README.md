@@ -29,4 +29,14 @@ If you are developing a production application, we recommend enabling type-aware
 }
 ```
 
+## Country data API
+
+The app loads country data through `/api/countries`. The Vercel function proxies
+requests to REST Countries v5, keeping the API key on the server.
+
+Set `REST_COUNTRIES_API_KEY` in the Vercel project's environment variables. For
+local development, put the same variable in an ignored `.env.local` file before
+running `npm run dev`. Do not prefix this key with `VITE_`, because Vite would
+include it in the browser bundle.
+
 See the [Oxlint rules documentation](https://oxc.rs/docs/guide/usage/linter/rules) for the full list of rules and categories.
