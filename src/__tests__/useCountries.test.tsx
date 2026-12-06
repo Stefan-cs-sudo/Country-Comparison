@@ -2,13 +2,20 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { renderHook, waitFor } from '@testing-library/react';
 import { useCountries } from '../hooks/useCountries';
 
-function page(commonName: string, offset: number, more: boolean) {
+function page(
+  commonName: string,
+  offset: number,
+  more: boolean,
+  codes: { alpha_3: string; alpha_2?: string } = {
+    alpha_3: commonName.slice(0, 3).toUpperCase(),
+  },
+) {
   return {
     data: {
       objects: [
         {
           names: { common: commonName, official: commonName },
-          codes: { alpha_3: commonName.slice(0, 3).toUpperCase() },
+          codes,
         },
       ],
       meta: { count: 1, offset, more },
@@ -43,5 +50,21 @@ describe('useCountries', () => {
       'France',
       'Japan',
     ]);
+  });
+
+  it('continues loading when a record has no alpha-3 code but has alpha-2', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue({
+        ok: true,
+        json: async () => page('Abkhazia', 0, false, { alpha_3: '', alpha_2: 'AB' }),
+      }),
+    );
+
+    const { result } = renderHook(() => useCountries());
+    await waitFor(() => expect(result.current.status).toBe('success'));
+
+    expect(result.current.countries).toHaveLength(1);
+    expect(result.current.countries[0].code).toBe('AB');
   });
 });

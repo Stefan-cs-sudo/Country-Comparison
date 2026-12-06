@@ -34,10 +34,10 @@ export function normalizeCountry(raw: RawCountry): Country {
   };
 }
 
-export function normalizeV5Country(raw: RestCountriesV5Record): Country {
-  const code = raw.codes?.alpha_3;
+export function normalizeV5Country(raw: RestCountriesV5Record): Country | null {
+  const code = raw.codes?.alpha_3?.trim() || raw.codes?.alpha_2?.trim();
   if (!code) {
-    throw new Error('REST Countries v5 returned a country without an alpha-3 code.');
+    return null;
   }
 
   const currencies = Object.fromEntries(

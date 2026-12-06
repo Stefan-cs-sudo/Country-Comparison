@@ -1,6 +1,7 @@
 const API_FIELDS = [
   'names.common',
   'names.official',
+  'codes.alpha_2',
   'codes.alpha_3',
   'flag.url_svg',
   'flag.url_png',

@@ -58,12 +58,34 @@ describe('normalizeV5Country', () => {
       languages: [{ iso639_3: 'fra', name: 'French' }],
     });
 
+    if (!result) {
+      throw new Error('Expected a valid country record to normalize.');
+    }
+
     expect(result.code).toBe('SEN');
     expect(result.flagUrl).toContain('/v5/svg/sn.svg');
     expect(result.capitals).toEqual(['Dakar']);
     expect(result.currencies).toEqual(['West African CFA franc (Fr)']);
     expect(result.languages).toEqual(['French']);
     expect(result.densityPerKm2).toBeCloseTo(94.5, 1);
+  });
+
+  it('uses the alpha-2 code when alpha-3 is unavailable', () => {
+    const result = normalizeV5Country({
+      names: { common: 'Abkhazia' },
+      codes: { alpha_3: '', alpha_2: 'ab' },
+    });
+
+    expect(result?.code).toBe('AB');
+  });
+
+  it('returns null when the record has no usable country code', () => {
+    expect(
+      normalizeV5Country({
+        names: { common: 'Uncoded territory' },
+        codes: { alpha_3: '', alpha_2: '' },
+      }),
+    ).toBeNull();
   });
 });
 

@@ -24,6 +24,7 @@ export interface RestCountriesV5Record {
     official?: string;
   };
   codes?: {
+    alpha_2?: string;
     alpha_3?: string;
   };
   flag?: {

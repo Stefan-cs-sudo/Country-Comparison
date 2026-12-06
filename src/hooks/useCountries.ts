@@ -6,6 +6,7 @@ import { normalizeCountry, normalizeV5Country } from '../utils/normalizeCountry'
 const API_FIELDS = [
   'names.common',
   'names.official',
+  'codes.alpha_2',
   'codes.alpha_3',
   'flag.url_svg',
   'flag.url_png',
@@ -67,7 +68,17 @@ async function loadCountries(signal: AbortSignal): Promise<Country[]> {
       throw new Error('REST Countries returned an invalid v5 response.');
     }
 
-    countries.push(...objects.map(normalizeV5Country));
+    const normalized = objects.flatMap((object) => {
+      const country = normalizeV5Country(object);
+      if (!country) {
+        console.warn(
+          `Skipping REST Countries record without an alpha-2 or alpha-3 code: ${object.names?.common ?? 'Unknown country'}`,
+        );
+        return [];
+      }
+      return [country];
+    });
+    countries.push(...normalized);
     if (!meta.more) {
       break;
     }
