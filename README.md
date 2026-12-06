@@ -1,42 +1,45 @@
-# React + TypeScript + Vite
+# Country Comparison
 
-This template provides a minimal setup to get React working in Vite with HMR and some Oxlint rules.
+Explore country facts, compare up to three countries side by side, and save a shortlist with personal notes.
 
-Currently, two official plugins are available:
+**Live app:** [country-comparison-mu.vercel.app](https://country-comparison-mu.vercel.app/)
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+## Stack
 
-## React Compiler
+- React and TypeScript, built with Vite
+- React Router for page navigation
+- Material UI for components and the app theme
+- React Compiler enabled through the Vite React plugin's Babel preset
+- Oxlint for linting (TypeScript, React, accessibility, and Unicorn rules)
+- Vitest and Testing Library for tests
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+## Country data and REST API
 
-## Expanding the Oxlint configuration
+Country data comes from the [REST Countries v5 API](https://restcountries.com/docs/countries). The API requires a key, so the browser does **not** call it directly:
 
-If you are developing a production application, we recommend enabling type-aware lint rules by installing `tsrs` and editing `.oxlintrc.json`:
+1. The app requests `/api/countries` on the same origin.
+2. Vercel runs [`api/countries.ts`](./api/countries.ts) as a serverless function. It reads `REST_COUNTRIES_API_KEY` from the server environment and adds the bearer authorization header to its request to REST Countries.
+3. The function returns the paginated country data to the app. The frontend maps the v5 response into the app's country model. If a record has no alpha-3 code, it uses alpha-2 when available.
 
-```json
-{
-  "$schema": "./node_modules/oxlint/configuration_schema.json",
-  "plugins": ["react", "typescript", "oxc"],
-  "options": {
-    "typeAware": true
-  },
-  "rules": {
-    "react/rules-of-hooks": "error",
-    "react/only-export-components": ["warn", { "allowConstantExport": true }]
-  }
-}
+The REST Countries API is an external service; Vercel hosts this project's secure proxy and frontend. The key must be added as `REST_COUNTRIES_API_KEY` in Vercel's **Production** environment variables. For local development, create an ignored `.env.local` file with:
+
+```env
+REST_COUNTRIES_API_KEY=your_api_key
 ```
 
-## Country data API
+Never add the key to browser code or give it a `VITE_` prefix.
 
-The app loads country data through `/api/countries`. The Vercel function proxies
-requests to REST Countries v5, keeping the API key on the server.
+## Run locally
 
-Set `REST_COUNTRIES_API_KEY` in the Vercel project's environment variables. For
-local development, put the same variable in an ignored `.env.local` file before
-running `npm run dev`. Do not prefix this key with `VITE_`, because Vite would
-include it in the browser bundle.
+```sh
+npm ci
+npm run dev
+```
 
-See the [Oxlint rules documentation](https://oxc.rs/docs/guide/usage/linter/rules) for the full list of rules and categories.
+Useful checks:
+
+```sh
+npm run test:run
+npm run lint
+npm run build
+```

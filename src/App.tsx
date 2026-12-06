@@ -1,4 +1,3 @@
-// src/App.tsx
 import { BrowserRouter, Route, Routes } from 'react-router';
 import { Layout } from './components/Layout';
 import { AppProvider } from './context/ComparisonContext';
