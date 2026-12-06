@@ -2,14 +2,14 @@
 
 Explore country facts, compare up to three countries side by side, and save a shortlist with personal notes.
 
-**Live app:** [country-comparison-mu.vercel.app](https://country-comparison-mu.vercel.app/)
+**Live app:** [country-comparison-mu.vercel.app](https://country-comparison-2rvdjoqnb-deacstefancs-2518.vercel.app/)
 
 ## Stack
 
 - React and TypeScript, built with Vite
 - React Router for page navigation
 - Material UI for components and the app theme
-- React Compiler enabled through the Vite React plugin's Babel preset
+- React Compiler enabled through the Vite React plugin's Babel preset (with react-compiler we can stop using useMemo or useCallback )
 - Oxlint for linting (TypeScript, React, accessibility, and Unicorn rules)
 - Vitest and Testing Library for tests
 
