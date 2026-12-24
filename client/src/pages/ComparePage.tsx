@@ -32,7 +32,7 @@ export function ComparePage() {
     const parsed = urlCodesParam
       .split(',')
       .map((c) => c.trim().toUpperCase())
-      .filter(Boolean);
+      .filter((code) => /^[A-Z]{2,3}$/.test(code));
     if (parsed.length > 0 && parsed.join(',') !== selectedCodes.join(',')) {
       dispatchComparison({ type: 'SET_ALL', codes: parsed });
     }

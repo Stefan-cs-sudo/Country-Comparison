@@ -27,7 +27,10 @@ import { useAppState } from '../context/ComparisonContext';
 export function Layout() {
   const location = useLocation();
   const navigate = useNavigate();
-  const { selectedCodes, shortlist, notice, dispatchComparison } = useAppState();
+  const {
+    selectedCodes, shortlist, notice, dispatchComparison,
+    savedError, comparisonError, retrySaved, retryComparison,
+  } = useAppState();
   const [searchQuery, setSearchQuery] = useState('');
   const [mobileOpen, setMobileOpen] = useState(false);
 
@@ -173,6 +176,12 @@ export function Layout() {
       </Drawer>
 
       <Container component="main" maxWidth="lg" sx={{ py: 4, flex: 1 }}>
+        {savedError && <Alert severity="error" action={<Button onClick={retrySaved}>Retry</Button>}>
+          Shortlist: {savedError}
+        </Alert>}
+        {comparisonError && <Alert severity="error" action={<Button onClick={retryComparison}>Retry</Button>}>
+          Comparison: {comparisonError}
+        </Alert>}
         <Outlet />
       </Container>
 

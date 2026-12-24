@@ -6,16 +6,14 @@ function page(
   commonName: string,
   offset: number,
   more: boolean,
-  codes: { alpha_3: string; alpha_2?: string } = {
-    alpha_3: commonName.slice(0, 3).toUpperCase(),
-  },
+  code = commonName.slice(0, 3).toUpperCase(),
 ) {
   return {
     data: {
       objects: [
         {
-          names: { common: commonName, official: commonName },
-          codes,
+          commonName,
+          code,
         },
       ],
       meta: { count: 1, offset, more },
@@ -28,7 +26,7 @@ describe('useCountries', () => {
     vi.unstubAllGlobals();
   });
 
-  it('loads every v5 page and sorts the normalized countries', async () => {
+  it('loads every API page and sorts the normalized countries', async () => {
     const fetchMock = vi.fn()
       .mockResolvedValueOnce({
         ok: true,
@@ -52,12 +50,12 @@ describe('useCountries', () => {
     ]);
   });
 
-  it('continues loading when a record has no alpha-3 code but has alpha-2', async () => {
+  it('accepts a normalized country with an alpha-2 code', async () => {
     vi.stubGlobal(
       'fetch',
       vi.fn().mockResolvedValue({
         ok: true,
-        json: async () => page('Abkhazia', 0, false, { alpha_3: '', alpha_2: 'AB' }),
+        json: async () => page('Abkhazia', 0, false, 'AB'),
       }),
     );
 

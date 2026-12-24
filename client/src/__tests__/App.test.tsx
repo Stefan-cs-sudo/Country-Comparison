@@ -1,12 +1,13 @@
 /* oxlint-disable react/react-in-jsx-scope */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
 import { ThemeProvider } from '@mui/material';
 import { AppRoutes } from '../App';
 import { appTheme } from '../theme';
 import starterData from '../data/starterCountries.json';
+import { normalizeCountry } from '../utils/normalizeCountry';
 
 function renderAt(route: string) {
   return render(
@@ -19,27 +20,7 @@ function renderAt(route: string) {
 }
 
 function countriesApiResponse() {
-  const objects = starterData.fallbackCountries.map((country) => ({
-    names: country.name,
-    codes: { alpha_3: country.cca3 },
-    flag: {
-      url_svg: country.flags?.svg,
-      description: country.flags?.alt,
-    },
-    capitals: (country.capital ?? []).map((name) => ({ name })),
-    region: country.region,
-    subregion: country.subregion,
-    population: country.population,
-    area: { kilometers: country.area },
-    currencies: Object.entries(country.currencies ?? {}).map(([code, currency]) => ({
-      code,
-      ...currency,
-    })),
-    languages: Object.entries(country.languages ?? {}).map(([iso639_3, name]) => ({
-      iso639_3,
-      name,
-    })),
-  }));
+  const objects = starterData.fallbackCountries.map(normalizeCountry);
 
   return {
     data: {
@@ -54,10 +35,14 @@ describe('Country Comparison App', () => {
     window.localStorage.clear();
     vi.stubGlobal(
       'fetch',
-      vi.fn().mockResolvedValue({
+      vi.fn().mockImplementation(async (path: string) => ({
         ok: true,
-        json: async () => countriesApiResponse(),
-      }),
+        json: async () => path === '/api/saved'
+          ? { entries: [] }
+          : path === '/api/comparisons'
+            ? { codes: [] }
+            : countriesApiResponse(),
+      })),
     );
   });
 
@@ -88,9 +73,44 @@ describe('Country Comparison App', () => {
     expect(screen.getByRole('table', { name: /side-by-side country comparison/i })).toBeInTheDocument();
   });
 
-  it('renders a useful 404 page on unknown routes', () => {
+  it('renders a useful 404 page on unknown routes', async () => {
     renderAt('/does-not-exist');
-    expect(screen.getByText('404')).toBeInTheDocument();
+    expect(await screen.findByText('404')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: /go to explorer/i })).toBeInTheDocument();
+  });
+
+  it('hydrates saved selections and retries a failed shortlist save', async () => {
+    const user = userEvent.setup();
+    let failed = false;
+    const fetchMock = vi.fn().mockImplementation(async (path: string, options?: RequestInit) => {
+      if (path === '/api/saved' && options?.method === 'PUT') {
+        if (!failed) {
+          failed = true;
+          return { ok: false, status: 500 };
+        }
+        return { ok: true, json: async () => ({}) };
+      }
+      return {
+        ok: true,
+        json: async () => path === '/api/saved'
+          ? { entries: [{ code: 'JPN', note: 'Trip', savedAt: '2026-01-01T00:00:00.000Z' }] }
+          : path === '/api/comparisons'
+            ? { codes: ['JPN'] }
+            : countriesApiResponse(),
+      };
+    });
+    vi.stubGlobal('fetch', fetchMock);
+    renderAt('/');
+    expect(await screen.findByRole('button', { name: /remove japan from shortlist/i })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /^compare$/i })).toHaveAttribute('href', '/compare?codes=JPN');
+    await user.click(screen.getByRole('button', { name: /remove japan from shortlist/i }));
+    expect(await screen.findByText(/changes are not saved/i)).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: /retry/i }));
+    await waitFor(() => expect(screen.queryByText(/changes are not saved/i)).not.toBeInTheDocument());
+    const writes = fetchMock.mock.calls.filter(([path, options]) =>
+      path === '/api/saved' && options?.method === 'PUT',
+    );
+    expect(writes).toHaveLength(2);
+    expect(JSON.parse(writes[1][1].body)).toEqual({ entries: [] });
   });
 });

@@ -51,7 +51,7 @@ export function ShortlistPage() {
     return (
       <EmptyState
         title="Your shortlist is empty"
-        description="Star countries in the Explorer to save them locally for later comparison."
+        description="Star countries in the Explorer to save them for later comparison."
         actionLabel="Explore Countries"
         onAction={() => navigate('/')}
       />
@@ -70,7 +70,7 @@ export function ShortlistPage() {
             Saved Shortlist
           </Typography>
           <Typography color="text.secondary">
-            Stored locally in your browser. Add notes to remember why you shortlisted each country.
+            Stored in your local database. Add notes to remember why you shortlisted each country.
           </Typography>
         </Box>
 

@@ -1,27 +1,7 @@
 import { useEffect, useState } from 'react';
 import starterData from '../data/starterCountries.json';
-import type { Country, RawCountry, RestCountriesV5Record } from '../types/country';
-import { normalizeCountry, normalizeV5Country } from '../utils/normalizeCountry';
-
-const API_FIELDS = [
-  'names.common',
-  'names.official',
-  'codes.alpha_2',
-  'codes.alpha_3',
-  'flag.url_svg',
-  'flag.url_png',
-  'flag.description',
-  'capitals.name',
-  'region',
-  'subregion',
-  'area.kilometers',
-  'currencies.code',
-  'currencies.name',
-  'currencies.symbol',
-  'languages.iso639_3',
-  'languages.name',
-  'population',
-].join(',');
+import type { Country, RawCountry } from '../types/country';
+import { normalizeCountry } from '../utils/normalizeCountry';
 const API_PAGE_SIZE = 100;
 
 interface CountriesState {
@@ -33,7 +13,7 @@ interface CountriesState {
 
 interface CountriesApiResponse {
   data?: {
-    objects?: RestCountriesV5Record[];
+    objects?: Country[];
     meta?: {
       count?: number;
       offset?: number;
@@ -52,7 +32,6 @@ async function loadCountries(signal: AbortSignal): Promise<Country[]> {
     const query = new URLSearchParams({
       limit: String(API_PAGE_SIZE),
       offset: String(offset),
-      response_fields: API_FIELDS,
     });
     const response = await fetch(`/api/countries?${query}`, { signal });
     if (!response.ok) {
@@ -68,17 +47,7 @@ async function loadCountries(signal: AbortSignal): Promise<Country[]> {
       throw new Error('REST Countries returned an invalid v5 response.');
     }
 
-    const normalized = objects.flatMap((object) => {
-      const country = normalizeV5Country(object);
-      if (!country) {
-        console.warn(
-          `Skipping REST Countries record without an alpha-2 or alpha-3 code: ${object.names?.common ?? 'Unknown country'}`,
-        );
-        return [];
-      }
-      return [country];
-    });
-    countries.push(...normalized);
+    countries.push(...objects);
     if (!meta.more) {
       break;
     }
