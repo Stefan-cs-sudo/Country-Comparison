@@ -1,26 +1,12 @@
 import 'dotenv/config';
-import express from 'express';
-import cors from 'cors';
+import { createApp } from './app.js';
+import { prisma } from './lib/prisma.js';
 
-const app = express();
-const PORT = Number(process.env.PORT) || 3001;
+const port = process.env.PORT === undefined ? 3001 : Number(process.env.PORT);
+if (!Number.isInteger(port) || port < 1 || port > 65535) {
+  throw new Error('PORT must be an integer between 1 and 65535.');
+}
 
-app.use(cors());
-app.use(express.json());
-
-app.get('/api/health', (_req, res) => {
-  res.json({ status: 'ok' });
-});
-
-app.use((_req, res) => {
-  res.status(404).json({ error: 'Not found' });
-});
-
-app.use((err, _req, res, _next) => {
-  console.error(err);
-  res.status(err.status || 500).json({ error: err.message || 'Internal server error' });
-});
-
-app.listen(PORT, () => {
-  console.log(`Server listening on http://localhost:${PORT}`);
+createApp(prisma).listen(port, '127.0.0.1', () => {
+  console.log(`Server listening on http://localhost:${port}`);
 });
