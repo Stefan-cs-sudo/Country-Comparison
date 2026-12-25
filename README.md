@@ -1,45 +1,70 @@
-# Country Comparison
+# Country Explorer
 
-Explore country facts, compare up to three countries side by side, and save a shortlist with personal notes.
+React, Vite and MUI frontend with a local Express 5 API, Prisma 7 and PostgreSQL.
+The API proxies and normalizes REST Countries v5 data. Your shortlist (including
+notes) and current comparison are stored in PostgreSQL.
 
-**Live app:** [country-comparison-mu.vercel.app](https://country-comparison-2rvdjoqnb-deacstefancs-2518.vercel.app/)
+## Local setup
 
-## Stack
+Requirements: Node.js supported by Prisma 7, PostgreSQL 19, and a REST Countries
+v5 API key. Create an empty PostgreSQL database named `country_explorer` and a
+user with permission to access it. Use your actual PostgreSQL credentials below.
 
-- React and TypeScript, built with Vite
-- React Router for page navigation
-- Material UI for components and the app theme
-- React Compiler enabled through the Vite React plugin's Babel preset (with react-compiler we can stop using useMemo or useCallback )
-- Oxlint for linting (TypeScript, React, accessibility, and Unicorn rules)
-- Vitest and Testing Library for tests
+1. In `server`, copy `.env.example` to `.env` (or update your existing `.env`):
 
-## Country data and REST API
+   ```env
+   DATABASE_URL="postgresql://postgres:your_password@localhost:5432/country_explorer?schema=public"
+   PORT=3001
+   REST_COUNTRIES_API_KEY=your_api_key
+   ```
 
-Country data comes from the [REST Countries v5 API](https://restcountries.com/docs/countries). The API requires a key, so the browser does **not** call it directly:
+   URL-encode special characters in the database username and password. Keep
+   `.env` private; never put the API key in a `VITE_` variable.
 
-1. The app requests `/api/countries` on the same origin.
-2. Vercel runs [`api/countries.ts`](./api/countries.ts) as a serverless function. It reads `REST_COUNTRIES_API_KEY` from the server environment and adds the bearer authorization header to its request to REST Countries.
-3. The function returns the paginated country data to the app. The frontend maps the v5 response into the app's country model. If a record has no alpha-3 code, it uses alpha-2 when available.
+2. In a terminal, install and initialize the server:
 
-The REST Countries API is an external service; Vercel hosts this project's secure proxy and frontend. The key must be added as `REST_COUNTRIES_API_KEY` in Vercel's **Production** environment variables. For local development, create an ignored `.env.local` file with:
+   ```powershell
+   cd server
+   npm ci
+   npm run db:deploy
+   npm run db:seed
+   npm run dev
+   ```
 
-```env
-REST_COUNTRIES_API_KEY=your_api_key
-```
+   The seed initializes the comparison only if absent; it does not erase data.
+   To create a new development migration after editing the schema, use
+   `npm run db:migrate`.
 
-Never add the key to browser code or give it a `VITE_` prefix.
+3. In a second terminal:
 
-## Run locally
+   ```powershell
+   cd client
+   npm ci
+   npm run dev
+   ```
 
-```sh
-npm ci
-npm run dev
-```
+Open the Vite URL printed in the second terminal. Vite forwards `/api` requests
+to the server on `127.0.0.1:3001`; change `client/vite.config.ts` if you change
+the server port. The production frontend also needs a same-origin reverse proxy
+to the Express API.
 
-Useful checks:
+The database contains one shared shortlist and comparison for this local
+installation. There is no login or per-user isolation. Existing browser
+localStorage is left untouched and is not imported.
 
-```sh
-npm run test:run
-npm run lint
-npm run build
-```
+## API
+
+- `GET /api/health`: server process health (does not test the database).
+- `GET /api/countries?limit=100&offset=0`: normalized countries and pagination metadata.
+- `GET /api/saved` / `PUT /api/saved`: read or replace
+  `{ "entries": [{ "code": "JPN", "note": "Visit", "savedAt": "2026-01-01T00:00:00.000Z" }] }`.
+- `GET /api/comparisons` / `PUT /api/comparisons`: read or replace
+  `{ "codes": ["JPN", "FRA"] }`, with up to three unique codes.
+
+Writes replace the complete list; simultaneous browser sessions can overwrite
+each other's changes. Keep this unauthenticated service local.
+
+## Checks
+
+Run `npm test` in `server`; run `npm run test:run`, `npm run lint`, and
+`npm run build` in `client`.
