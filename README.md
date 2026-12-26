@@ -7,8 +7,8 @@ notes) and current comparison are stored in PostgreSQL.
 ## Local setup
 
 Requirements: Node.js supported by Prisma 7, PostgreSQL 19, and a REST Countries
-v5 API key. Create an empty PostgreSQL database named `country_explorer` and a
-user with permission to access it. Use your actual PostgreSQL credentials below.
+v5 API key. Create a PostgreSQL database named `country_explorer` and a user
+with permission to access it. Use your actual PostgreSQL credentials below.
 
 1. In `server`, copy `.env.example` to `.env` (or update your existing `.env`):
 
@@ -31,9 +31,9 @@ user with permission to access it. Use your actual PostgreSQL credentials below.
    npm run dev
    ```
 
-   The seed initializes the comparison only if absent; it does not erase data.
-   To create a new development migration after editing the schema, use
-   `npm run db:migrate`.
+   The seed checks the database connection without changing data. To create a
+   new development migration after editing the schema, use `npm run db:migrate`.
+
 
 3. In a second terminal:
 
@@ -48,23 +48,48 @@ to the server on `127.0.0.1:3001`; change `client/vite.config.ts` if you change
 the server port. The production frontend also needs a same-origin reverse proxy
 to the Express API.
 
-The database contains one shared shortlist and comparison for this local
-installation. There is no login or per-user isolation. Existing browser
-localStorage is left untouched and is not imported.
+The database contains a shared shortlist and named comparison sets for this
+local installation. There is no login or per-user isolation. The current,
+unsaved selection is held in browser session storage; save it explicitly to
+keep a named comparison. Existing localStorage is left untouched and is not
+imported.
 
 ## API
 
 - `GET /api/health`: server process health (does not test the database).
-- `GET /api/countries?limit=100&offset=0`: normalized countries and pagination metadata.
-- `GET /api/saved` / `PUT /api/saved`: read or replace
-  `{ "entries": [{ "code": "JPN", "note": "Visit", "savedAt": "2026-01-01T00:00:00.000Z" }] }`.
-- `GET /api/comparisons` / `PUT /api/comparisons`: read or replace
-  `{ "codes": ["JPN", "FRA"] }`, with up to three unique codes.
+- `GET /api/countries?limit=100&offset=0&q=tokyo&region=Asia&language=Japanese`:
+  normalized countries and pagination metadata. Filters are optional and
+  combined; name/capital search is a case-insensitive substring, and region and
+  language are case-insensitive exact matches.
+- `GET /api/countries/:code`: one normalized country.
+- `GET /api/saved`: list favourites.
+- `POST /api/saved`: add `{ "code": "JPN", "note": "Visit" }`.
+- `PUT /api/saved/:code`: idempotently save a country with `{ "note": "Visit" }`.
+- `PATCH /api/saved/:code`: change its note with `{ "note": "Visit" }`.
+- `DELETE /api/saved/:code`: remove a favourite.
+- `GET /api/comparisons` and `GET /api/comparisons/:id`: list or read sets.
+- `POST /api/comparisons` and `PUT /api/comparisons/:id`: create or replace a
+  named set, e.g. `{ "name": "Trip", "codes": ["JPN", "FRA"] }`.
+- `DELETE /api/comparisons/:id`: remove a set.
 
-Writes replace the complete list; simultaneous browser sessions can overwrite
-each other's changes. Keep this unauthenticated service local.
+The API uses the upstream alpha-3 country code, falling back to alpha-2 when
+alpha-3 is absent. If the upstream later changes which codes are available,
+previously saved fallback identifiers may need manual reconciliation.
+Search and detail API calls currently fetch all upstream pages; the frontend
+also filters its already-loaded list locally. Keep this unauthenticated service
+local: data is shared and concurrent updates to the same set can overwrite one
+another.
 
 ## Checks
 
 Run `npm test` in `server`; run `npm run test:run`, `npm run lint`, and
 `npm run build` in `client`.
+
+PostgreSQL integration tests are skipped unless `TEST_DATABASE_URL` is set. Use
+a test database whose user can create and drop schemas; the test creates and
+removes an isolated schema and verifies migrations, constraints and CRUD:
+
+```powershell
+$env:TEST_DATABASE_URL = 'postgresql://user:password@localhost:5432/test_database'
+npm test
+```

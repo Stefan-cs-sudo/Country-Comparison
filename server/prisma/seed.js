@@ -1,12 +1,8 @@
 import { prisma } from '../src/lib/prisma.js';
 
 try {
-  await prisma.comparison.upsert({
-    where: { id: 1 },
-    create: { id: 1, codes: [] },
-    update: {},
-  });
-  console.log('Database initialized.');
+  await prisma.$connect();
+  console.log('Database connection successful. No seed data is required.');
 } finally {
   await prisma.$disconnect();
 }

@@ -3,25 +3,22 @@ import assert from 'node:assert/strict';
 import { createApp } from '../src/app.js';
 import { fetchCountries, normalizeCountry } from '../src/services/countries.js';
 
-let entries = [];
-let codes = [];
-const prisma = {
-  savedCountry: {
-    findMany: async () => entries.map(({ position: _position, ...entry }) => entry),
-    deleteMany: async () => { entries = []; },
-    createMany: async ({ data }) => { entries = data; },
-  },
-  comparison: {
-    findUnique: async () => ({ codes }),
-    upsert: async ({ update }) => { codes = update.codes; },
-  },
-};
-prisma.$transaction = async (fn) => fn(prisma);
-
 let server;
 let base;
 before(async () => {
-  server = createApp(prisma, async (limit, offset) => ({ data: { limit, offset } }))
+  const loadCountries = async (limit, offset) => ({
+    data: {
+      objects: offset === 0 ? [{
+        code: 'FRA', commonName: 'France', officialName: 'French Republic',
+        capitals: ['Paris'], region: 'Europe', languages: ['French'],
+      }] : [{
+        code: 'JPN', commonName: 'Japan', officialName: 'Japan',
+        capitals: ['Tokyo'], region: 'Asia', languages: ['Japanese'],
+      }],
+      meta: { limit, offset, count: 1, more: offset === 0 },
+    },
+  });
+  server = createApp({}, loadCountries)
     .listen(0, '127.0.0.1');
   await new Promise((resolve) => server.once('listening', resolve));
   base = `http://127.0.0.1:${server.address().port}`;
@@ -36,35 +33,31 @@ async function put(path, body) {
   });
 }
 
-test('saved entries and comparisons round trip and reject invalid updates', async () => {
-  const saved = [{ code: 'jpn', note: 'Visit', savedAt: '2026-01-01T00:00:00.000Z' }];
-  assert.equal((await put('/api/saved', { entries: saved })).status, 200);
-  assert.deepEqual(await (await fetch(`${base}/api/saved`)).json(), {
-    entries: [{ ...saved[0], code: 'JPN' }],
-  });
-  assert.equal((await put('/api/saved', { entries: [saved[0], saved[0]] })).status, 400);
-  assert.equal((await put('/api/saved', { entries: [{ ...saved[0], note: 'a'.repeat(121) }] })).status, 400);
-  assert.equal((await (await fetch(`${base}/api/saved`)).json()).entries.length, 1);
-  assert.equal((await put('/api/saved', { entries: [] })).status, 200);
-  assert.deepEqual(await (await fetch(`${base}/api/saved`)).json(), { entries: [] });
-
-  assert.equal((await put('/api/comparisons', { codes: ['jpn', 'FRA'] })).status, 200);
-  assert.deepEqual(await (await fetch(`${base}/api/comparisons`)).json(), { codes: ['JPN', 'FRA'] });
-  assert.equal((await put('/api/comparisons', { codes: ['JPN', 'jpn'] })).status, 400);
-  assert.equal((await put('/api/comparisons', { codes: ['JPN', 'FRA', 'USA', 'CAN'] })).status, 400);
-  assert.deepEqual(await (await fetch(`${base}/api/comparisons`)).json(), { codes: ['JPN', 'FRA'] });
-});
-
 test('pagination is validated and malformed JSON is reported', async () => {
   assert.equal((await fetch(`${base}/api/countries?limit=101`)).status, 400);
   assert.equal((await fetch(`${base}/api/countries?offset=-1`)).status, 400);
-  assert.deepEqual(await (await fetch(`${base}/api/countries?limit=5&offset=2`)).json(), {
-    data: { limit: 5, offset: 2 },
-  });
+  const page = await (await fetch(`${base}/api/countries?limit=5&offset=2`)).json();
+  assert.equal(page.data.meta.offset, 2);
   const response = await fetch(`${base}/api/comparisons`, {
     method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: '{',
   });
   assert.equal(response.status, 400);
+});
+
+test('country search and details filter across upstream pages', async () => {
+    const result = await (await fetch(`${base}/api/countries?q=tokyo&region=asia&language=japanese`)).json();
+    assert.deepEqual(result.data.objects.map((country) => country.code), ['JPN']);
+    const detail = await (await fetch(`${base}/api/countries/fra`)).json();
+    assert.equal(detail.country.commonName, 'France');
+    assert.equal((await fetch(`${base}/api/countries/USA`)).status, 404);
+    assert.equal((await fetch(`${base}/api/countries/123`)).status, 400);
+});
+
+test('rejects invalid comparison and saved-country inputs', async () => {
+    assert.equal((await put('/api/comparisons/1', { name: 'Test', codes: ['JPN', 'jpn'] })).status, 400);
+    assert.equal((await put('/api/comparisons/1', { name: 'Test', codes: ['JPN'] })).status, 400);
+    assert.equal((await put('/api/comparisons/1', { name: 'Test', codes: ['JPN', 'FRA', 'USA', 'CAN'] })).status, 400);
+    assert.equal((await put('/api/saved/JPN', { note: 'a'.repeat(121) })).status, 400);
 });
 
 test('upstream records are normalized and alpha-2 codes are supported', () => {

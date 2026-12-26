@@ -14,6 +14,7 @@ import {
   Typography,
 } from '@mui/material';
 import { ComparisonTable } from '../components/ComparisonTable';
+import { SavedComparisons } from '../components/SavedComparisons';
 import { EmptyState, LoadingGrid } from '../components/StatusFeedback';
 import { useAppState } from '../context/ComparisonContext';
 import { MAX_COMPARE } from '../context/ComparisonReducer';
@@ -101,6 +102,11 @@ export function ComparePage() {
           </Button>
         )}
       </Stack>
+
+      <SavedComparisons selectedCodes={selectedCodes} onOpen={(codes) => {
+        dispatchComparison({ type: 'SET_ALL', codes });
+        syncUrl(codes);
+      }} />
 
       <Paper component="form" onSubmit={handleAddCountry} sx={{ p: 2, mb: 3 }}>
         <Stack

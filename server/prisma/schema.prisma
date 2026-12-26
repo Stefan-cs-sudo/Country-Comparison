@@ -11,9 +11,25 @@ model SavedCountry {
   note     String   @default("")
   savedAt  DateTime @default(now())
   position Int
+
+  @@map("saved_countries")
 }
 
-model Comparison {
-  id    Int      @id @default(1)
-  codes String[]
+model ComparisonSet {
+  id      Int                @id @default(autoincrement())
+  name    String
+  members ComparisonMember[]
+
+  @@map("comparison_sets")
+}
+
+model ComparisonMember {
+  setId    Int
+  code     String
+  position Int
+  set      ComparisonSet @relation(fields: [setId], references: [id], onDelete: Cascade)
+
+  @@id([setId, code])
+  @@unique([setId, position])
+  @@map("comparison_members")
 }
