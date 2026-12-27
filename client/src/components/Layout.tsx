@@ -29,7 +29,7 @@ export function Layout() {
   const navigate = useNavigate();
   const {
     selectedCodes, shortlist, notice, dispatchComparison,
-    savedError, comparisonError, retrySaved, retryComparison,
+    savedError, retrySaved,
   } = useAppState();
   const [searchQuery, setSearchQuery] = useState('');
   const [mobileOpen, setMobileOpen] = useState(false);
@@ -178,9 +178,6 @@ export function Layout() {
       <Container component="main" maxWidth="lg" sx={{ py: 4, flex: 1 }}>
         {savedError && <Alert severity="error" action={<Button onClick={retrySaved}>Retry</Button>}>
           Shortlist: {savedError}
-        </Alert>}
-        {comparisonError && <Alert severity="error" action={<Button onClick={retryComparison}>Retry</Button>}>
-          Comparison: {comparisonError}
         </Alert>}
         <Outlet />
       </Container>
