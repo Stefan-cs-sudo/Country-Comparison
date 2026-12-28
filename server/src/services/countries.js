@@ -68,13 +68,14 @@ export async function fetchCountries(limit, offset, fetchImpl = fetch) {
   }
   return {
     data: {
-      objects: body.data.objects.flatMap((record) => {
+      objects: body.data.objects.map((record) => {
         const country = normalizeCountry(record);
         if (!country) {
-          console.warn('Skipping REST Countries record without a country code.');
-          return [];
+          const error = new Error('REST Countries returned a record without a country code.');
+          error.status = 502;
+          throw error;
         }
-        return [country];
+        return country;
       }),
       meta: body.data.meta,
     },

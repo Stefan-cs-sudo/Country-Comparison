@@ -1,27 +1,7 @@
 import { Router } from 'express';
 import { countryCode } from '../middleware/validation.js';
-import { fetchCountries } from '../services/countries.js';
 
-async function loadAll(loadCountries) {
-  const countries = [];
-  let offset = 0;
-  for (;;) {
-    const { data } = await loadCountries(100, offset);
-    countries.push(...data.objects);
-    if (!data.meta.more) return countries;
-    const { count, offset: pageOffset } = data.meta;
-    if (!Number.isSafeInteger(count) || count <= 0 ||
-        !Number.isSafeInteger(pageOffset) || pageOffset < 0 ||
-        !Number.isSafeInteger(pageOffset + count) || pageOffset + count <= offset) {
-      const error = new Error('REST Countries returned invalid pagination metadata.');
-      error.status = 502;
-      throw error;
-    }
-    offset = pageOffset + count;
-  }
-}
-
-export function countriesRouter(loadCountries = fetchCountries) {
+export function countriesRouter(prisma) {
   const router = Router();
   router.get('/', async (req, res) => {
     const parse = (value, fallback, min, max) => {
@@ -38,14 +18,17 @@ export function countriesRouter(loadCountries = fetchCountries) {
     )) {
       return res.status(400).json({ error: 'Invalid country search parameters.' });
     }
+    const allCountries = await prisma.country.findMany();
+    if (allCountries.length === 0) {
+      return res.status(503).json({ error: 'No country data is available. Check the server refresh logs and retry.' });
+    }
     const [query, region, language] = filters.map((value) => (value ?? '').trim().toLowerCase());
-    if (!query && !region && !language) return res.json(await loadCountries(limit, offset));
-    const countries = (await loadAll(loadCountries)).filter((country) =>
+    const countries = allCountries.filter((country) =>
       (!query || [country.commonName, country.officialName, ...country.capitals]
         .some((value) => value.toLowerCase().includes(query))) &&
       (!region || country.region.toLowerCase() === region) &&
       (!language || country.languages.some((value) => value.toLowerCase() === language)),
-    );
+    ).sort((a, b) => a.commonName.localeCompare(b.commonName) || a.code.localeCompare(b.code));
     const objects = countries.slice(offset, offset + limit);
     res.json({
       data: { objects, meta: { total: countries.length, count: objects.length, limit, offset,
@@ -55,8 +38,13 @@ export function countriesRouter(loadCountries = fetchCountries) {
   router.get('/:code', async (req, res) => {
     const code = countryCode.safeParse(req.params.code);
     if (!code.success) return res.status(400).json({ error: 'Invalid country code.' });
-    const country = (await loadAll(loadCountries)).find((item) => item.code === code.data);
-    if (!country) return res.status(404).json({ error: 'Country not found.' });
+    const country = await prisma.country.findUnique({ where: { code: code.data } });
+    if (!country) {
+      if (await prisma.country.count() === 0) {
+        return res.status(503).json({ error: 'No country data is available. Check the server refresh logs and retry.' });
+      }
+      return res.status(404).json({ error: 'Country not found.' });
+    }
     res.json({ country });
   });
   return router;
