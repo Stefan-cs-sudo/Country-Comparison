@@ -37,14 +37,14 @@ async function loadCountries(signal: AbortSignal): Promise<Country[]> {
     if (!response.ok) {
       const body = (await response.json()) as CountriesApiResponse;
       const message = body.error ?? body.errors?.[0]?.message;
-      throw new Error(message || `REST Countries returned HTTP ${response.status}`);
+      throw new Error(message || `Country service returned HTTP ${response.status}`);
     }
 
     const payload = (await response.json()) as CountriesApiResponse;
     const objects = payload.data?.objects;
     const meta = payload.data?.meta;
     if (!Array.isArray(objects) || !meta || typeof meta.more !== 'boolean') {
-      throw new Error('REST Countries returned an invalid v5 response.');
+      throw new Error('Country service returned an invalid response.');
     }
 
     countries.push(...objects);
@@ -59,11 +59,11 @@ async function loadCountries(signal: AbortSignal): Promise<Country[]> {
       !Number.isInteger(meta.offset) ||
       meta.offset < 0
     ) {
-      throw new Error('REST Countries returned invalid pagination metadata.');
+      throw new Error('Country service returned invalid pagination metadata.');
     }
     const nextOffset = meta.offset + meta.count;
     if (nextOffset <= offset) {
-      throw new Error('REST Countries returned pagination metadata that does not advance.');
+      throw new Error('Country service returned pagination metadata that does not advance.');
     }
     offset = nextOffset;
   }
@@ -96,7 +96,7 @@ export function useCountries() {
         });
       } catch (err) {
         if (controller.signal.aborted) return;
-        const message = err instanceof Error ? err.message : 'Unable to reach REST Countries API.';
+        const message = err instanceof Error ? err.message : 'Unable to reach the country service.';
         setState({
           countries: [],
           status: 'error',

@@ -101,7 +101,7 @@ export function ExplorerPage() {
 
       {usingFallback && (
         <Alert severity="info" sx={{ mb: 2 }}>
-          Showing bundled starter dataset because the live API was unavailable.
+          Showing bundled starter dataset because country data was unavailable.
         </Alert>
       )}
 
