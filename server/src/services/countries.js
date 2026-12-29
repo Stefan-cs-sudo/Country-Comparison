@@ -66,17 +66,18 @@ export async function fetchCountries(limit, offset, fetchImpl = fetch) {
     error.status = 502;
     throw error;
   }
+  const objects = [];
+  for (const record of body.data.objects) {
+    const country = normalizeCountry(record);
+    if (!country) {
+      console.warn('Skipping record without country code:', record.names?.common ?? 'Unknown country');
+    }
+    objects.push(country);
+  }
+
   return {
     data: {
-      objects: body.data.objects.map((record) => {
-        const country = normalizeCountry(record);
-        if (!country) {
-          const error = new Error('REST Countries returned a record without a country code.');
-          error.status = 502;
-          throw error;
-        }
-        return country;
-      }),
+      objects,
       meta: body.data.meta,
     },
   };

@@ -100,6 +100,41 @@ test('sync fetches every page before replacing the stored catalogue', async () =
   assert.deepEqual(stored, countries);
 });
 
+test('sync counts uncoded records for pagination while excluding them from storage', async () => {
+  const previous = process.env.REST_COUNTRIES_API_KEY;
+  process.env.REST_COUNTRIES_API_KEY = 'test-key';
+  const offsets = [];
+  let stored;
+  const prisma = {
+    $transaction: async (run) => run({ country: {
+      deleteMany: async () => {},
+      createMany: async ({ data }) => { stored = data; },
+    } }),
+  };
+  const fetchPage = async (url) => {
+    const offset = Number(url.searchParams.get('offset'));
+    offsets.push(offset);
+    const objects = offset === 0
+      ? [{ names: { common: 'England' }, codes: { alpha_2: '', alpha_3: '' } }]
+      : [{ names: { common: 'Japan' }, codes: { alpha_3: 'JPN' } }];
+    return { ok: true, json: async () => ({
+      data: { objects, meta: { count: 1, offset, total: 2, more: offset === 0 } },
+    }) };
+  };
+  try {
+    assert.equal(await syncCountries(prisma, (limit, offset) => fetchCountries(limit, offset, fetchPage)), 1);
+    assert.deepEqual(offsets, [0, 1]);
+    assert.deepEqual(stored.map(({ code }) => code), ['JPN']);
+    await assert.rejects(syncCountries(prisma, async () => ({
+      data: { objects: [null], meta: { count: 1, offset: 0, total: 1, more: false } },
+    })), /empty country catalogue/);
+    assert.deepEqual(stored.map(({ code }) => code), ['JPN']);
+  } finally {
+    if (previous === undefined) delete process.env.REST_COUNTRIES_API_KEY;
+    else process.env.REST_COUNTRIES_API_KEY = previous;
+  }
+});
+
 test('rejects invalid comparison and saved-country inputs', async () => {
     assert.equal((await put('/api/comparisons/1', { name: 'Test', codes: ['JPN', 'jpn'] })).status, 400);
     assert.equal((await put('/api/comparisons/1', { name: 'Test', codes: ['JPN'] })).status, 400);

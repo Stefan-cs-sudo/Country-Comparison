@@ -32,7 +32,7 @@ function countriesApiResponse() {
 
 describe('Country Comparison App', () => {
   beforeEach(() => {
-    window.localStorage.clear();
+    window.sessionStorage.clear();
     vi.stubGlobal(
       'fetch',
       vi.fn().mockImplementation(async (path: string) => ({
@@ -40,7 +40,7 @@ describe('Country Comparison App', () => {
         json: async () => path === '/api/saved'
           ? { entries: [] }
           : path === '/api/comparisons'
-            ? { codes: [] }
+            ? { comparisons: [] }
             : countriesApiResponse(),
       })),
     );
@@ -83,23 +83,22 @@ describe('Country Comparison App', () => {
     const user = userEvent.setup();
     let failed = false;
     const fetchMock = vi.fn().mockImplementation(async (path: string, options?: RequestInit) => {
-      if (path === '/api/saved' && options?.method === 'PUT') {
+      if (path === '/api/saved/JPN' && options?.method === 'DELETE') {
         if (!failed) {
           failed = true;
           return { ok: false, status: 500 };
         }
-        return { ok: true, json: async () => ({}) };
+        return { ok: true, status: 204 };
       }
       return {
         ok: true,
         json: async () => path === '/api/saved'
           ? { entries: [{ code: 'JPN', note: 'Trip', savedAt: '2026-01-01T00:00:00.000Z' }] }
-          : path === '/api/comparisons'
-            ? { codes: ['JPN'] }
-            : countriesApiResponse(),
+          : countriesApiResponse(),
       };
     });
     vi.stubGlobal('fetch', fetchMock);
+    window.sessionStorage.setItem('country-comparison:session-codes', JSON.stringify(['JPN']));
     renderAt('/');
     expect(await screen.findByRole('button', { name: /remove japan from shortlist/i })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: /^compare$/i })).toHaveAttribute('href', '/compare?codes=JPN');
@@ -108,9 +107,8 @@ describe('Country Comparison App', () => {
     await user.click(screen.getByRole('button', { name: /retry/i }));
     await waitFor(() => expect(screen.queryByText(/changes are not saved/i)).not.toBeInTheDocument());
     const writes = fetchMock.mock.calls.filter(([path, options]) =>
-      path === '/api/saved' && options?.method === 'PUT',
+      path === '/api/saved/JPN' && options?.method === 'DELETE',
     );
     expect(writes).toHaveLength(2);
-    expect(JSON.parse(writes[1][1].body)).toEqual({ entries: [] });
   });
 });

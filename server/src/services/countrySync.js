@@ -7,6 +7,7 @@ export async function syncCountries(prisma, loadCountries = fetchCountries) {
   const countries = [];
   const codes = new Set();
   let offset = 0;
+  let fetchedCount = 0;
   let total;
 
   for (;;) {
@@ -21,7 +22,12 @@ export async function syncCountries(prisma, loadCountries = fetchCountries) {
       throw new Error('REST Countries returned invalid pagination metadata.');
     }
     if (meta.total !== undefined) total = meta.total;
+    fetchedCount += meta.count;
+    if (!Number.isSafeInteger(fetchedCount)) {
+      throw new Error('REST Countries returned invalid pagination metadata.');
+    }
     for (const country of objects) {
+      if (country === null) continue;
       if (!country.code || codes.has(country.code)) {
         throw new Error('REST Countries returned a missing or duplicate country code.');
       }
@@ -38,7 +44,7 @@ export async function syncCountries(prisma, loadCountries = fetchCountries) {
   if (countries.length === 0) {
     throw new Error('REST Countries returned an empty country catalogue.');
   }
-  if (total !== undefined && countries.length !== total) {
+  if (total !== undefined && fetchedCount !== total) {
     throw new Error('REST Countries returned an incomplete country catalogue.');
   }
 
