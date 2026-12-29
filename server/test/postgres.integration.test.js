@@ -6,6 +6,7 @@ import pg from 'pg';
 import { PrismaClient } from '@prisma/client';
 import { PrismaPg } from '@prisma/adapter-pg';
 import { createApp } from '../src/app.js';
+import { syncCountries } from '../src/services/countrySync.js';
 
 const connectionString = process.env.TEST_DATABASE_URL;
 
@@ -25,10 +26,12 @@ test('migrations preserve data and CRUD enforces relational membership', {
     await sql.query(`SET search_path TO ${quotedSchema}`);
     const initial = await readFile(new URL('../prisma/migrations/20261224000000_init/migration.sql', import.meta.url), 'utf8');
     const upgrade = await readFile(new URL('../prisma/migrations/20261226000000_named_comparisons/migration.sql', import.meta.url), 'utf8');
+    const countryCache = await readFile(new URL('../prisma/migrations/20261228000000_country_cache/migration.sql', import.meta.url), 'utf8');
     await sql.query(initial);
     await sql.query(`INSERT INTO "SavedCountry" ("code", "note", "position") VALUES ('JPN', 'Trip', 0)`);
     await sql.query(`INSERT INTO "Comparison" ("id", "codes") VALUES (1, ARRAY['JPN', 'FRA'])`);
     await sql.query(upgrade);
+    await sql.query(countryCache);
 
     prisma = new PrismaClient({ adapter: new PrismaPg({ connectionString }, { schema }) });
     server = createApp(prisma).listen(0, '127.0.0.1');
@@ -40,6 +43,25 @@ test('migrations preserve data and CRUD enforces relational membership', {
         headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
       }),
     });
+
+    assert.equal((await request('/api/countries')).status, 503);
+    const country = {
+      code: 'JPN', commonName: 'Japan', officialName: 'Japan',
+      flagUrl: '', flagAlt: 'Flag of Japan', capitals: ['Tokyo'],
+      region: 'Asia', subregion: 'Eastern Asia', population: 100,
+      areaKm2: 10, densityPerKm2: 10, currencies: ['Yen'], languages: ['Japanese'],
+    };
+    const page = (item) => async () => ({
+      data: { objects: [item], meta: { count: 1, offset: 0, more: false } },
+    });
+    await syncCountries(prisma, page(country));
+    assert.deepEqual((await (await request('/api/countries/JPN')).json()).country, country);
+    await syncCountries(prisma, page({ ...country, population: 200 }));
+    assert.equal((await (await request('/api/countries')).json()).data.objects[0].population, 200);
+    await assert.rejects(syncCountries(prisma, async () => { throw new Error('API unavailable'); }));
+    assert.equal((await (await request('/api/countries/JPN')).json()).country.population, 200);
+    await assert.rejects(syncCountries(prisma, page({ ...country, commonName: null })));
+    assert.equal((await (await request('/api/countries/JPN')).json()).country.population, 200);
 
     const favourites = await (await request('/api/saved')).json();
     assert.equal(favourites.entries[0].note, 'Trip');

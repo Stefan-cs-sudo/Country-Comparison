@@ -33,3 +33,21 @@ model ComparisonMember {
   @@unique([setId, position])
   @@map("comparison_members")
 }
+
+model Country {
+  code          String   @id
+  commonName    String
+  officialName  String
+  flagUrl       String
+  flagAlt       String
+  capitals      String[]
+  region        String
+  subregion     String
+  population    Float
+  areaKm2       Float
+  densityPerKm2 Float?
+  currencies    String[]
+  languages     String[]
+
+  @@map("countries")
+}
