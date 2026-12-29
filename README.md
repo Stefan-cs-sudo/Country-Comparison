@@ -1,8 +1,8 @@
 # Country Explorer
 
 React, Vite and MUI frontend with a local Express 5 API, Prisma 7 and PostgreSQL.
-The API proxies and normalizes REST Countries v5 data. Your shortlist (including
-notes) and current comparison are stored in PostgreSQL.
+The server normalizes REST Countries v5 data and stores it in PostgreSQL alongside
+your shortlist (including notes) and named comparisons.
 
 ## Local setup
 
@@ -33,7 +33,8 @@ with permission to access it. Use your actual PostgreSQL credentials below.
 
    The seed checks the database connection without changing data. To create a
    new development migration after editing the schema, use `npm run db:migrate`.
-
+   When upgrading an existing installation, run `npm run db:generate` after
+   pulling schema changes, then `npm run db:deploy` before starting the server.
 
 3. In a second terminal:
 
@@ -47,6 +48,14 @@ Open the Vite URL printed in the second terminal. Vite forwards `/api` requests
 to the server on `127.0.0.1:3001`; change `client/vite.config.ts` if you change
 the server port. The production frontend also needs a same-origin reverse proxy
 to the Express API.
+
+On startup, the server fetches all country pages before serving requests. It
+refreshes the database every 24 hours while running; failed refreshes retain
+the previous snapshot and retry after five minutes. Check the server logs for
+refresh errors. If the first refresh fails and the database has no countries,
+the countries API returns an error until a refresh succeeds. Refreshing
+countries does not remove favourites or named comparisons. The server must
+be running for scheduled refreshes to occur.
 
 The database contains a shared shortlist and named comparison sets for this
 local installation. There is no login or per-user isolation. The current,
@@ -75,8 +84,8 @@ imported.
 The API uses the upstream alpha-3 country code, falling back to alpha-2 when
 alpha-3 is absent. If the upstream later changes which codes are available,
 previously saved fallback identifiers may need manual reconciliation.
-Search and detail API calls currently fetch all upstream pages; the frontend
-also filters its already-loaded list locally. Keep this unauthenticated service
+Search and detail API calls read the stored catalogue; the frontend also
+filters its already-loaded list locally. Keep this unauthenticated service
 local: data is shared and concurrent updates to the same set can overwrite one
 another.
 
