@@ -63,6 +63,9 @@ unsaved selection is held in browser session storage; save it explicitly to
 keep a named comparison. Existing localStorage is left untouched and is not
 imported.
 
+Shortlist notes can contain up to 120 characters. The shortlist shows when a
+note is saved or when a failed save needs to be retried.
+
 ## API
 
 - `GET /api/health`: server process health (does not test the database).
@@ -84,6 +87,7 @@ imported.
 The API uses the upstream alpha-3 country code, falling back to alpha-2 when
 alpha-3 is absent. If the upstream later changes which codes are available,
 previously saved fallback identifiers may need manual reconciliation.
+Records without either country code are logged and excluded from the catalogue.
 Search and detail API calls read the stored catalogue; the frontend also
 filters its already-loaded list locally. Keep this unauthenticated service
 local: data is shared and concurrent updates to the same set can overwrite one

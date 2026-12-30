@@ -77,6 +77,10 @@ test('migrations preserve data and CRUD enforces relational membership', {
     assert.equal((await request('/api/saved', 'POST', { code: 'fra', note: 'Paris' })).status, 201);
     assert.equal((await request('/api/saved', 'POST', { code: 'FRA' })).status, 409);
     assert.equal((await request('/api/saved/FRA', 'PATCH', { note: 'Lyon' })).status, 200);
+    assert.equal((await (await request('/api/saved')).json()).entries.find((entry) => entry.code === 'FRA').note, 'Lyon');
+    assert.equal((await request('/api/saved/FRA', 'PATCH', { note: 'x'.repeat(120) })).status, 200);
+    assert.equal((await request('/api/saved/FRA', 'PATCH', { note: 'x'.repeat(121) })).status, 400);
+    assert.equal((await (await request('/api/saved')).json()).entries.find((entry) => entry.code === 'FRA').note, 'x'.repeat(120));
     assert.equal((await request('/api/saved/USA', 'PATCH', { note: '' })).status, 404);
     assert.equal((await request('/api/saved/FRA', 'DELETE')).status, 204);
     assert.equal((await request('/api/saved/FRA', 'DELETE')).status, 404);
