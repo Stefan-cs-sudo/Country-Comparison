@@ -27,8 +27,8 @@ export interface Country {
   capitals: string[];
   region: string;
   subregion: string;
-  population: number;
-  areaKm2: number;
+  population: number | null;
+  areaKm2: number | null;
   densityPerKm2: number | null;
   currencies: string[];
   languages: string[];

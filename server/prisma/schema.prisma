@@ -43,9 +43,10 @@ model Country {
   capitals      String[]
   region        String
   subregion     String
-  population    Float
-  areaKm2       Float
+  population    Float?
+  areaKm2       Float?
   densityPerKm2 Float?
+  lastRefreshedAt DateTime?
   currencies    String[]
   languages     String[]
 

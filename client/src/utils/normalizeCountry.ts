@@ -3,8 +3,9 @@ import type { Country, RawCountry } from '../types/country';
 export function normalizeCountry(raw: RawCountry): Country {
   const commonName = raw.name?.common?.trim() || 'Unknown country';
   const officialName = raw.name?.official?.trim() || commonName;
-  const population = typeof raw.population === 'number' && raw.population >= 0 ? raw.population : 0;
-  const areaKm2 = typeof raw.area === 'number' && raw.area >= 0 ? raw.area : 0;
+  const population = typeof raw.population === 'number' && Number.isFinite(raw.population) && raw.population >= 0
+    ? raw.population : null;
+  const areaKm2 = typeof raw.area === 'number' && Number.isFinite(raw.area) && raw.area >= 0 ? raw.area : null;
 
   const currencies = raw.currencies
     ? Object.entries(raw.currencies).map(([code, details]) => {
@@ -28,7 +29,7 @@ export function normalizeCountry(raw: RawCountry): Country {
     subregion: raw.subregion?.trim() || 'N/A',
     population,
     areaKm2,
-    densityPerKm2: areaKm2 > 0 ? population / areaKm2 : null,
+    densityPerKm2: population !== null && areaKm2 !== null && areaKm2 > 0 ? population / areaKm2 : null,
     currencies,
     languages,
   };

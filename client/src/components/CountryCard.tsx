@@ -39,7 +39,7 @@ export function CountryCard({
           height="150"
           image={country.flagUrl}
           alt={country.flagAlt}
-          sx={{ objectFit: 'cover', borderBottom: '1px solid', borderColor: 'divider' }}
+          sx={{ objectFit: 'contain', borderBottom: '1px solid', borderColor: 'divider', bgcolor: 'grey.100' }}
         />
       )}
 

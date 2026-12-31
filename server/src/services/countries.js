@@ -10,9 +10,9 @@ export function normalizeCountry(raw) {
   const code = raw.codes?.alpha_3?.trim() || raw.codes?.alpha_2?.trim();
   if (!code) return null;
   const commonName = raw.names?.common?.trim() || 'Unknown country';
-  const population = typeof raw.population === 'number' && raw.population >= 0 ? raw.population : 0;
-  const areaKm2 = typeof raw.area?.kilometers === 'number' && raw.area.kilometers >= 0
-    ? raw.area.kilometers : 0;
+  const population = Number.isFinite(raw.population) && raw.population >= 0 ? raw.population : null;
+  const areaKm2 = Number.isFinite(raw.area?.kilometers) && raw.area.kilometers >= 0
+    ? raw.area.kilometers : null;
   return {
     code: code.toUpperCase(),
     commonName,
@@ -24,7 +24,7 @@ export function normalizeCountry(raw) {
     subregion: raw.subregion?.trim() || 'N/A',
     population,
     areaKm2,
-    densityPerKm2: areaKm2 > 0 ? population / areaKm2 : null,
+    densityPerKm2: population !== null && areaKm2 !== null && areaKm2 > 0 ? population / areaKm2 : null,
     currencies: (raw.currencies ?? []).filter(({ code: currencyCode }) => currencyCode)
       .map(({ code: currencyCode, name, symbol }) => symbol
         ? `${name ?? currencyCode} (${symbol})` : name ?? currencyCode),

@@ -9,6 +9,7 @@ interface CountriesState {
   status: 'loading' | 'success' | 'error';
   errorMessage: string | null;
   usingFallback: boolean;
+  lastRefreshedAt: string | null;
 }
 
 interface CountriesApiResponse {
@@ -18,15 +19,17 @@ interface CountriesApiResponse {
       count?: number;
       offset?: number;
       more?: boolean;
+      lastRefreshedAt?: string | null;
     };
   };
   error?: string;
   errors?: Array<{ message?: string }>;
 }
 
-async function loadCountries(signal: AbortSignal): Promise<Country[]> {
+async function loadCountries(signal: AbortSignal): Promise<{ countries: Country[]; lastRefreshedAt: string | null }> {
   const countries: Country[] = [];
   let offset = 0;
+  let lastRefreshedAt: string | null = null;
 
   while (true) {
     const query = new URLSearchParams({
@@ -45,6 +48,10 @@ async function loadCountries(signal: AbortSignal): Promise<Country[]> {
     const meta = payload.data?.meta;
     if (!Array.isArray(objects) || !meta || typeof meta.more !== 'boolean') {
       throw new Error('Country service returned an invalid response.');
+    }
+    if (offset === 0 && typeof meta.lastRefreshedAt === 'string' &&
+        !Number.isNaN(Date.parse(meta.lastRefreshedAt))) {
+      lastRefreshedAt = meta.lastRefreshedAt;
     }
 
     countries.push(...objects);
@@ -68,7 +75,7 @@ async function loadCountries(signal: AbortSignal): Promise<Country[]> {
     offset = nextOffset;
   }
 
-  return countries.toSorted((a, b) => a.commonName.localeCompare(b.commonName));
+  return { countries: countries.toSorted((a, b) => a.commonName.localeCompare(b.commonName)), lastRefreshedAt };
 }
 
 export function useCountries() {
@@ -78,6 +85,7 @@ export function useCountries() {
     status: 'loading',
     errorMessage: null,
     usingFallback: false,
+    lastRefreshedAt: null,
   });
 
   useEffect(() => {
@@ -86,13 +94,14 @@ export function useCountries() {
     async function load() {
       setState((prev) => ({ ...prev, status: 'loading', errorMessage: null }));
       try {
-        const normalized = await loadCountries(controller.signal);
+        const result = await loadCountries(controller.signal);
 
         setState({
-          countries: normalized,
+          countries: result.countries,
           status: 'success',
           errorMessage: null,
           usingFallback: false,
+          lastRefreshedAt: result.lastRefreshedAt,
         });
       } catch (err) {
         if (controller.signal.aborted) return;
@@ -102,6 +111,7 @@ export function useCountries() {
           status: 'error',
           errorMessage: message,
           usingFallback: false,
+          lastRefreshedAt: null,
         });
       }
     }
@@ -125,6 +135,7 @@ export function useCountries() {
       status: 'success',
       errorMessage: null,
       usingFallback: true,
+      lastRefreshedAt: null,
     });
   }
 

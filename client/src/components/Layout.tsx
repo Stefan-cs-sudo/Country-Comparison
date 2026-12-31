@@ -80,6 +80,7 @@ export function Layout() {
             to="/"
             sx={{
               display: 'flex',
+              minWidth: 0,
               alignItems: 'center',
               gap: 1,
               color: 'inherit',
@@ -131,7 +132,7 @@ export function Layout() {
             role="search"
             onSubmit={handleSearchSubmit}
             sx={{
-              display: 'flex',
+              display: { xs: 'none', sm: 'flex' },
               alignItems: 'center',
               bgcolor: 'rgba(255,255,255,0.15)',
               px: 1.5,

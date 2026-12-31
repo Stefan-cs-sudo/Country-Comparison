@@ -11,16 +11,16 @@ const decimalFormatter = new Intl.NumberFormat('en-US', {
   maximumFractionDigits: 1,
 });
 
-export function formatPopulationCompact(value: number): string {
-  return compactFormatter.format(value);
+export function formatPopulationCompact(value: number | null): string {
+  return value === null ? 'Not available' : compactFormatter.format(value);
 }
 
-export function formatNumber(value: number): string {
-  return fullNumberFormatter.format(value);
+export function formatNumber(value: number | null): string {
+  return value === null ? 'Not available' : fullNumberFormatter.format(value);
 }
 
-export function formatArea(areaKm2: number): string {
-  return `${fullNumberFormatter.format(areaKm2)} km²`;
+export function formatArea(areaKm2: number | null): string {
+  return areaKm2 === null ? 'Not available' : `${fullNumberFormatter.format(areaKm2)} km²`;
 }
 
 export function formatDensity(density: number | null): string {

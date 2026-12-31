@@ -9,6 +9,7 @@ interface AppState {
   status: ReturnType<typeof useCountries>['status'];
   errorMessage: string | null;
   usingFallback: boolean;
+  lastRefreshedAt: string | null;
   retryFetch: () => void;
   loadStarterFallback: () => void;
   selectedCodes: string[];
