@@ -17,6 +17,7 @@ interface AppState {
   isShortlisted: (code: string) => boolean;
   toggleShortlist: (code: string) => void;
   updateShortlistNote: (code: string, note: string) => void;
+  noteSaveStatus: Record<string, { id: number; note: string; status: 'saving' | 'saved' | 'error' }>;
   notice: string | null;
   savedError: string | null;
   retrySaved: () => void;
@@ -24,7 +25,12 @@ interface AppState {
 
 const AppStateContext = createContext<AppState | null>(null);
 
-type SavedOperation = { path: string; method: 'PUT' | 'PATCH' | 'DELETE'; note?: string };
+type SavedOperation = {
+  path: string;
+  method: 'PUT' | 'PATCH' | 'DELETE';
+  note?: string;
+  noteSave?: { code: string; id: number };
+};
 
 export function AppProvider({ children }: { children: ReactNode }) {
   const countriesState = useCountries();
@@ -52,6 +58,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [loaded, setLoaded] = useState(false);
   const [loadAttempt, setLoadAttempt] = useState(0);
   const [savedError, setSavedError] = useState<string | null>(null);
+  const [noteSaveStatus, setNoteSaveStatus] = useState<AppState['noteSaveStatus']>({});
+  const nextNoteSaveId = useRef(0);
 
   useEffect(() => {
     try {
@@ -86,6 +94,11 @@ export function AppProvider({ children }: { children: ReactNode }) {
     try {
       while (queue.current.length) {
         const operation = queue.current[0];
+        if (operation.noteSave) {
+          const { code, id } = operation.noteSave;
+          setNoteSaveStatus((prev) => prev[code]?.id === id
+            ? { ...prev, [code]: { ...prev[code], status: 'saving' } } : prev);
+        }
         const response = await fetch(operation.path, {
           method: operation.method,
           ...(operation.note === undefined ? {} : {
@@ -96,10 +109,23 @@ export function AppProvider({ children }: { children: ReactNode }) {
         if (!response.ok && !(operation.method === 'DELETE' && response.status === 404)) {
           throw new Error(`Server returned HTTP ${response.status}`);
         }
+        if (operation.noteSave) {
+          const { code, id } = operation.noteSave;
+          setNoteSaveStatus((prev) => prev[code]?.id === id
+            ? { ...prev, [code]: { ...prev[code], status: 'saved' } } : prev);
+        }
         queue.current.shift();
       }
       setSavedError(null);
     } catch (error) {
+      const pendingNotes = queue.current.flatMap((operation) => operation.noteSave ? [operation.noteSave] : []);
+      setNoteSaveStatus((prev) => {
+        const next = { ...prev };
+        for (const { code, id } of pendingNotes) {
+          if (next[code]?.id === id) next[code] = { ...next[code], status: 'error' };
+        }
+        return next;
+      });
       paused.current = true;
       setSavedError(`${error instanceof Error ? error.message : 'Unable to save changes.'} Changes are not saved.`);
     } finally {
@@ -109,6 +135,11 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   const enqueue = useCallback((operation: SavedOperation) => {
     queue.current.push(operation);
+    if (paused.current && operation.noteSave) {
+      const { code, id } = operation.noteSave;
+      setNoteSaveStatus((prev) => prev[code]?.id === id
+        ? { ...prev, [code]: { ...prev[code], status: 'error' } } : prev);
+    }
     void drain();
   }, [drain]);
 
@@ -117,6 +148,11 @@ export function AppProvider({ children }: { children: ReactNode }) {
   );
   const toggleShortlist = useCallback((code: string) => {
     const normalized = code.toUpperCase();
+    setNoteSaveStatus((prev) => {
+      const next = { ...prev };
+      delete next[normalized];
+      return next;
+    });
     const current = shortlistRef.current;
     const exists = current.some((entry) => entry.code === normalized);
     const next = exists
@@ -129,10 +165,13 @@ export function AppProvider({ children }: { children: ReactNode }) {
   }, [enqueue]);
   const updateShortlistNote = useCallback((code: string, note: string) => {
     const normalized = code.toUpperCase();
+    const id = ++nextNoteSaveId.current;
     const next = shortlistRef.current.map((entry) => entry.code === normalized ? { ...entry, note } : entry);
     shortlistRef.current = next;
     setShortlist(next);
-    enqueue({ path: `/api/saved/${encodeURIComponent(normalized)}`, method: 'PATCH', note });
+    setNoteSaveStatus((prev) => ({ ...prev, [normalized]: { id, note, status: 'saving' } }));
+    enqueue({ path: `/api/saved/${encodeURIComponent(normalized)}`, method: 'PATCH', note,
+      noteSave: { code: normalized, id } });
   }, [enqueue]);
 
   if (loadError) {
@@ -154,6 +193,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     isShortlisted,
     toggleShortlist,
     updateShortlistNote,
+    noteSaveStatus,
     notice: comparison.notice,
     savedError,
     retrySaved: () => { paused.current = false; void drain(); },

@@ -13,12 +13,25 @@ const countries = [{
   code: 'JPN', commonName: 'Japan', officialName: 'Japan',
   capitals: ['Tokyo'], region: 'Asia', languages: ['Japanese'],
 }];
+const saved = new Map([
+  ['JPN', { code: 'JPN', note: '', savedAt: new Date('2026-01-01T00:00:00.000Z'), position: 0 }],
+]);
 before(async () => {
   const prisma = {
     country: {
       findMany: async () => countries,
       findUnique: async ({ where }) => countries.find(({ code }) => code === where.code) ?? null,
       count: async () => countries.length,
+    },
+    savedCountry: {
+      findMany: async () => [...saved.values()],
+      updateMany: async ({ where, data }) => {
+        const entry = saved.get(where.code);
+        if (!entry) return { count: 0 };
+        Object.assign(entry, data);
+        return { count: 1 };
+      },
+      findUnique: async ({ where }) => saved.get(where.code) ?? null,
     },
   };
   server = createApp(prisma)
@@ -140,6 +153,20 @@ test('rejects invalid comparison and saved-country inputs', async () => {
     assert.equal((await put('/api/comparisons/1', { name: 'Test', codes: ['JPN'] })).status, 400);
     assert.equal((await put('/api/comparisons/1', { name: 'Test', codes: ['JPN', 'FRA', 'USA', 'CAN'] })).status, 400);
     assert.equal((await put('/api/saved/JPN', { note: 'a'.repeat(121) })).status, 400);
+});
+
+test('saved notes are updated and enforce the 120-character limit', async () => {
+  const patch = (code, note) => fetch(`${base}/api/saved/${code}`, {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ note }),
+  });
+  const note = 'x'.repeat(120);
+  assert.equal((await patch('jpn', note)).status, 200);
+  assert.equal((await patch('jpn', `${note}x`)).status, 400);
+  assert.equal((await patch('FRA', 'Missing')).status, 404);
+  const response = await (await fetch(`${base}/api/saved`)).json();
+  assert.equal(response.entries.find((entry) => entry.code === 'JPN').note, note);
 });
 
 test('upstream records are normalized and alpha-2 codes are supported', () => {

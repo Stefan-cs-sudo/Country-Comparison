@@ -18,7 +18,7 @@ const MAX_NOTE_LENGTH = 120;
 
 export function ShortlistPage() {
   const navigate = useNavigate();
-  const { countries, shortlist, toggleShortlist, updateShortlistNote, dispatchComparison } =
+  const { countries, shortlist, toggleShortlist, updateShortlistNote, noteSaveStatus, dispatchComparison } =
     useAppState();
   const [drafts, setDrafts] = useState<Record<string, string>>({});
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -34,6 +34,7 @@ export function ShortlistPage() {
       return;
     }
     updateShortlistNote(code, text);
+    setDrafts((prev) => ({ ...prev, [code]: text }));
     setErrors((prev) => {
       const next = { ...prev };
       delete next[code];
@@ -86,6 +87,12 @@ export function ShortlistPage() {
           const country = countries.find((c) => c.code === entry.code);
           const draft = drafts[entry.code] ?? entry.note;
           const error = errors[entry.code];
+          const noteStatus = noteSaveStatus[entry.code];
+          const status = noteStatus?.note === draft ? noteStatus.status : undefined;
+          const helperText = error ?? (status === 'saving' ? 'Saving note...'
+            : status === 'saved' ? 'Note saved.'
+              : status === 'error' ? 'Note not saved. Retry above.'
+                : `${draft.length}/${MAX_NOTE_LENGTH} characters`);
 
           return (
             <Grid key={entry.code} size={{ xs: 12, md: 6 }}>
@@ -131,8 +138,9 @@ export function ShortlistPage() {
                         onChange={(e) =>
                           setDrafts((prev) => ({ ...prev, [entry.code]: e.target.value }))
                         }
-                        error={Boolean(error)}
-                        helperText={error ?? `${draft.length}/${MAX_NOTE_LENGTH} characters`}
+                        error={Boolean(error) || status === 'error'}
+                        helperText={helperText}
+                        slotProps={{ formHelperText: { 'aria-live': 'polite' } }}
                       />
                       <Button type="submit" variant="outlined">
                         Save

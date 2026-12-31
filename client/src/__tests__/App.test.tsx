@@ -111,4 +111,102 @@ describe('Country Comparison App', () => {
     );
     expect(writes).toHaveLength(2);
   });
+
+  it('saves a note only after server confirmation and reloads it', async () => {
+    const user = userEvent.setup();
+    let note = '';
+    let finishSave: (() => void) | undefined;
+    const fetchMock = vi.fn().mockImplementation(async (path: string, options?: RequestInit) => {
+      if (path === '/api/saved/JPN' && options?.method === 'PATCH') {
+        await new Promise<void>((resolve) => { finishSave = resolve; });
+        note = JSON.parse(String(options.body)).note;
+        return { ok: true, status: 200 };
+      }
+      return {
+        ok: true,
+        json: async () => path === '/api/saved'
+          ? { entries: [{ code: 'JPN', note, savedAt: '2026-01-01T00:00:00.000Z' }] }
+          : countriesApiResponse(),
+      };
+    });
+    vi.stubGlobal('fetch', fetchMock);
+    const { unmount } = renderAt('/shortlist');
+    const field = await screen.findByLabelText('Personal note');
+    await user.type(field, '  Visit Kyoto  ');
+    await user.click(screen.getByRole('button', { name: /^save$/i }));
+    expect(await screen.findByText('Saving note...')).toBeInTheDocument();
+    expect(screen.queryByText('Note saved.')).not.toBeInTheDocument();
+    expect(fetchMock).toHaveBeenCalledWith('/api/saved/JPN', expect.objectContaining({
+      method: 'PATCH', body: JSON.stringify({ note: 'Visit Kyoto' }),
+    }));
+    expect(finishSave).toBeDefined();
+    finishSave?.();
+    expect(await screen.findByText('Note saved.')).toBeInTheDocument();
+    unmount();
+    renderAt('/shortlist');
+    expect(await screen.findByLabelText('Personal note')).toHaveValue('Visit Kyoto');
+  });
+
+  it('validates note length and reports failed saves until retry succeeds', async () => {
+    const user = userEvent.setup();
+    let attempts = 0;
+    const fetchMock = vi.fn().mockImplementation(async (path: string, options?: RequestInit) => {
+      if (path === '/api/saved/JPN' && options?.method === 'PATCH') {
+        attempts += 1;
+        return { ok: attempts > 1, status: attempts > 1 ? 200 : 500 };
+      }
+      return {
+        ok: true,
+        json: async () => path === '/api/saved'
+          ? { entries: [{ code: 'JPN', note: '', savedAt: '2026-01-01T00:00:00.000Z' }] }
+          : countriesApiResponse(),
+      };
+    });
+    vi.stubGlobal('fetch', fetchMock);
+    renderAt('/shortlist');
+    const field = await screen.findByLabelText('Personal note');
+    await user.click(field);
+    await user.paste('x'.repeat(121));
+    await user.click(screen.getByRole('button', { name: /^save$/i }));
+    expect(screen.getByText('Note must be 120 characters or fewer.')).toBeInTheDocument();
+    expect(attempts).toBe(0);
+    await user.clear(field);
+    await user.paste('x'.repeat(120));
+    await user.click(screen.getByRole('button', { name: /^save$/i }));
+    expect(await screen.findByText('Note not saved. Retry above.')).toBeInTheDocument();
+    expect(screen.queryByText('Note saved.')).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: /retry/i }));
+    expect(await screen.findByText('Note saved.')).toBeInTheDocument();
+    expect(attempts).toBe(2);
+  });
+
+  it('does not confirm a newer note when an older save finishes', async () => {
+    const user = userEvent.setup();
+    const finishes: Array<() => void> = [];
+    vi.stubGlobal('fetch', vi.fn().mockImplementation(async (path: string, options?: RequestInit) => {
+      if (path === '/api/saved/JPN' && options?.method === 'PATCH') {
+        await new Promise<void>((resolve) => { finishes.push(resolve); });
+        return { ok: true, status: 200 };
+      }
+      return {
+        ok: true,
+        json: async () => path === '/api/saved'
+          ? { entries: [{ code: 'JPN', note: '', savedAt: '2026-01-01T00:00:00.000Z' }] }
+          : countriesApiResponse(),
+      };
+    }));
+    renderAt('/shortlist');
+    const field = await screen.findByLabelText('Personal note');
+    await user.type(field, 'First');
+    await user.click(screen.getByRole('button', { name: /^save$/i }));
+    await user.clear(field);
+    await user.type(field, 'Second');
+    await user.click(screen.getByRole('button', { name: /^save$/i }));
+    finishes[0]();
+    await waitFor(() => expect(finishes).toHaveLength(2));
+    expect(screen.getByText('Saving note...')).toBeInTheDocument();
+    expect(screen.queryByText('Note saved.')).not.toBeInTheDocument();
+    finishes[1]();
+    expect(await screen.findByText('Note saved.')).toBeInTheDocument();
+  });
 });
