@@ -35,6 +35,9 @@ with permission to access it. Use your actual PostgreSQL credentials below.
    new development migration after editing the schema, use `npm run db:migrate`.
    When upgrading an existing installation, run `npm run db:generate` after
    pulling schema changes, then `npm run db:deploy` before starting the server.
+   The freshness migration marks old zero population and area values as unknown
+   because earlier versions also used zero for missing data. The next successful
+   refresh restores genuine zeroes; shortlist entries are not modified.
 
 3. In a second terminal:
 
@@ -92,6 +95,27 @@ Search and detail API calls read the stored catalogue; the frontend also
 filters its already-loaded list locally. Keep this unauthenticated service
 local: data is shared and concurrent updates to the same set can overwrite one
 another.
+
+The explorer shows the last successful catalogue refresh, not the date when
+each individual statistic was measured. The upstream data does not provide
+measurement years for these fields, so comparisons may combine different years.
+Population and area bars are relative to the largest available value among
+the selected countries. Missing values are excluded from the differences.
+
+## Presentation rehearsal
+
+1. Start PostgreSQL and the server, then the client. Check the explorer source
+   and refresh time, filter countries, and compare two or three of them.
+2. Save a country and note; wait for confirmation, restart the app, and verify
+   they are still present. Use a disposable entry rather than someone else's data.
+3. If the upstream service is unavailable, the server uses its last stored
+   snapshot; check the refresh logs and date. On a fresh database without a
+   snapshot, use the explorer's bundled starter data after the error appears.
+   Saved entries still require the local database and API.
+4. Rehearse on a narrow screen and with a keyboard. Focus the comparison table
+   and use horizontal scrolling to inspect all columns.
+5. Keep screenshots or a recording as a backup and explain that saved data is
+   shared locally, not isolated by user.
 
 ## Checks
 

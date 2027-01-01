@@ -79,6 +79,76 @@ describe('Country Comparison App', () => {
     expect(screen.getByRole('link', { name: /go to explorer/i })).toBeInTheDocument();
   });
 
+  it('shows comparison insights and accessible table headings', async () => {
+    renderAt('/compare?codes=SEN,JPN');
+    expect(await screen.findByRole('heading', { name: 'At a glance' })).toBeInTheDocument();
+    expect(screen.getByText(/Japan has .* more people than Senegal/)).toBeInTheDocument();
+    expect(screen.getByRole('rowheader', { name: 'Population' })).toBeInTheDocument();
+    expect(screen.getByRole('region', { name: 'Scrollable country comparison' })).toHaveAttribute('tabindex', '0');
+    expect(screen.getByText(/Bars compare each value/)).toBeInTheDocument();
+  });
+
+  it('does not compare missing population values as zero', async () => {
+    const countries = starterData.fallbackCountries.slice(0, 2).map(normalizeCountry);
+    countries[0].population = null;
+    countries[0].densityPerKm2 = null;
+    vi.stubGlobal('fetch', vi.fn().mockImplementation(async (path: string) => ({
+      ok: true, json: async () => path === '/api/saved'
+        ? { entries: [] }
+        : path === '/api/comparisons'
+          ? { comparisons: [] }
+          : { data: { objects: countries, meta: { count: 2, offset: 0, more: false } } },
+    })));
+    renderAt(`/compare?codes=${countries.map((country) => country.code).join(',')}`);
+    expect(await screen.findByText('Not available')).toBeInTheDocument();
+    expect(screen.queryByText(/more people than/)).not.toBeInTheDocument();
+    expect(screen.getByText(/more area than/)).toBeInTheDocument();
+  });
+
+  it('offers starter data on a direct comparison when the country API fails', async () => {
+    const user = userEvent.setup();
+    vi.stubGlobal('fetch', vi.fn().mockImplementation(async (path: string) => {
+      if (path.startsWith('/api/countries')) {
+        return { ok: false, status: 503, json: async () => ({ error: 'Country data unavailable' }) };
+      }
+      return { ok: true, json: async () => path === '/api/saved' ? { entries: [] } : { comparisons: [] } };
+    }));
+    renderAt('/compare?codes=SEN,JPN');
+    expect(await screen.findByText('Country data unavailable')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: /load starter data/i }));
+    expect(await screen.findByRole('table', { name: /side-by-side country comparison/i })).toBeInTheDocument();
+    expect(screen.getByText(/Source: bundled starter data/)).toBeInTheDocument();
+  });
+
+  it('shows the source and result count and filters with the keyboard', async () => {
+    const user = userEvent.setup();
+    renderAt('/');
+    const search = await screen.findByRole('textbox', { name: /search by country or capital/i });
+    expect(screen.getByText(/Last refresh date unavailable/)).toBeInTheDocument();
+    await user.click(search);
+    await user.keyboard('Tokyo');
+    expect(screen.getByRole('status')).toHaveTextContent('1 result');
+    expect(screen.getByText('Japan')).toBeInTheDocument();
+  });
+
+  it('limits the explorer list and shows more on request', async () => {
+    const user = userEvent.setup();
+    const country = normalizeCountry(starterData.fallbackCountries[0]);
+    const objects = Array.from({ length: 25 }, (_, index) => ({
+      ...country, code: `C${index}`, commonName: `Country ${String(index).padStart(2, '0')}`,
+    }));
+    vi.stubGlobal('fetch', vi.fn().mockImplementation(async (path: string) => ({
+      ok: true, json: async () => path === '/api/saved'
+        ? { entries: [] }
+        : { data: { objects, meta: { count: objects.length, offset: 0, more: false } } },
+    })));
+    renderAt('/');
+    expect(await screen.findByText('25 results (showing 24)')).toBeInTheDocument();
+    expect(screen.queryByText('Country 24')).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: /show more countries/i }));
+    expect(screen.getByText('Country 24')).toBeInTheDocument();
+  });
+
   it('hydrates saved selections and retries a failed shortlist save', async () => {
     const user = userEvent.setup();
     let failed = false;

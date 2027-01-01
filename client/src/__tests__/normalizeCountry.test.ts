@@ -37,6 +37,11 @@ describe('normalizeCountry', () => {
     expect(result.languages).toEqual([]);
     expect(result.densityPerKm2).toBeNull();
     expect(result.flagAlt).toBe('Flag of Antarctica');
+    const missing = normalizeCountry({ cca3: 'XXX' });
+    expect(missing.population).toBeNull();
+    expect(missing.areaKm2).toBeNull();
+    expect(missing.densityPerKm2).toBeNull();
+    expect(normalizeCountry({ cca3: 'XXX', population: 0, area: 1 }).densityPerKm2).toBe(0);
   });
 });
 
@@ -45,5 +50,7 @@ describe('formatters', () => {
     expect(formatPopulationCompact(124500000)).toBe('124.5M');
     expect(formatArea(551695)).toBe('551,695 km²');
     expect(formatDensity(null)).toBe('N/A');
+    expect(formatPopulationCompact(null)).toBe('Not available');
+    expect(formatArea(null)).toBe('Not available');
   });
 });

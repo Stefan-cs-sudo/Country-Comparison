@@ -65,4 +65,17 @@ describe('useCountries', () => {
     expect(result.current.countries).toHaveLength(1);
     expect(result.current.countries[0].code).toBe('AB');
   });
+
+  it('exposes the refresh time returned with the catalogue', async () => {
+    const response = page('Japan', 0, false);
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({
+        data: { ...response.data, meta: { ...response.data.meta, lastRefreshedAt: '2026-12-30T12:00:00.000Z' } },
+      }),
+    }));
+    const { result } = renderHook(() => useCountries());
+    await waitFor(() => expect(result.current.status).toBe('success'));
+    expect(result.current.lastRefreshedAt).toBe('2026-12-30T12:00:00.000Z');
+  });
 });
