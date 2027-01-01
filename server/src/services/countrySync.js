@@ -48,9 +48,10 @@ export async function syncCountries(prisma, loadCountries = fetchCountries) {
     throw new Error('REST Countries returned an incomplete country catalogue.');
   }
 
+  const lastRefreshedAt = new Date();
   await prisma.$transaction(async (tx) => {
     await tx.country.deleteMany();
-    await tx.country.createMany({ data: countries });
+    await tx.country.createMany({ data: countries.map((country) => ({ ...country, lastRefreshedAt })) });
   });
   return countries.length;
 }

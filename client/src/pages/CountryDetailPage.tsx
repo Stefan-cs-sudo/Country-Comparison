@@ -11,17 +11,19 @@ import {
   Typography,
 } from '@mui/material';
 import ArrowBackIcon from '@mui/icons-material/ArrowBack';
-import { EmptyState, LoadingGrid } from '../components/StatusFeedback';
+import { EmptyState, ErrorBanner, LoadingGrid } from '../components/StatusFeedback';
 import { useAppState } from '../context/ComparisonContext';
 import { formatArea, formatDensity, formatList, formatNumber } from '../utils/formatters';
 
 export function CountryDetailPage() {
   const { code = '' } = useParams();
   const navigate = useNavigate();
-  const { countries, status, selectedCodes, dispatchComparison, isShortlisted, toggleShortlist } =
-    useAppState();
+  const { countries, status, errorMessage, retryFetch, loadStarterFallback,
+    selectedCodes, dispatchComparison, isShortlisted, toggleShortlist } = useAppState();
 
   if (status === 'loading') return <LoadingGrid />;
+  if (status === 'error') return <ErrorBanner message={errorMessage ?? 'Failed to load countries.'}
+    onRetry={retryFetch} onUseFallback={loadStarterFallback} />;
 
   const country = countries.find((c) => c.code === code.toUpperCase());
 
@@ -55,12 +57,12 @@ export function CountryDetailPage() {
       <Paper sx={{ p: { xs: 2, md: 4 } }}>
         <Grid container spacing={4} sx={{ alignItems: 'center' }}>
           <Grid size={{ xs: 12, md: 5 }}>
-            <Box
+            {country.flagUrl && <Box
               component="img"
               src={country.flagUrl}
               alt={country.flagAlt}
               sx={{ width: '100%', borderRadius: 2, border: '1px solid', borderColor: 'divider' }}
-            />
+            />}
           </Grid>
 
           <Grid size={{ xs: 12, md: 7 }}>

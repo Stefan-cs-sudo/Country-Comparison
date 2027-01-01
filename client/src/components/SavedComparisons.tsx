@@ -124,7 +124,10 @@ export function SavedComparisons({ selectedCodes, onOpen }: Props) {
             </Button>
           )}
         </Stack>
-        <Typography variant="caption">Select two or three countries before saving.</Typography>
+        <Typography variant="caption">
+          {!name.trim() ? 'Enter a comparison name. ' : ''}
+          {selectedCodes.length < 2 ? 'Select two or three countries before saving.' : ''}
+        </Typography>
       </Box>
       {comparisons.map((comparison) => (
         <Stack key={comparison.id} direction={{ xs: 'column', sm: 'row' }} spacing={1}

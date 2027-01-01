@@ -14,15 +14,17 @@ import {
   Typography,
 } from '@mui/material';
 import { ComparisonTable } from '../components/ComparisonTable';
+import { CountryDataSource } from '../components/CountryDataSource';
 import { SavedComparisons } from '../components/SavedComparisons';
-import { EmptyState, LoadingGrid } from '../components/StatusFeedback';
+import { EmptyState, ErrorBanner, LoadingGrid } from '../components/StatusFeedback';
 import { useAppState } from '../context/ComparisonContext';
 import { MAX_COMPARE } from '../context/ComparisonReducer';
 
 export function ComparePage() {
   const [searchParams, setSearchParams] = useSearchParams();
   const navigate = useNavigate();
-  const { countries, status, selectedCodes, dispatchComparison } = useAppState();
+  const { countries, status, errorMessage, retryFetch, loadStarterFallback, usingFallback, lastRefreshedAt,
+    selectedCodes, dispatchComparison } = useAppState();
   const [candidateCode, setCandidateCode] = useState('');
   const [formError, setFormError] = useState<string | null>(null);
 
@@ -76,6 +78,8 @@ export function ComparePage() {
   }
 
   if (status === 'loading') return <LoadingGrid />;
+  if (status === 'error') return <ErrorBanner message={errorMessage ?? 'Failed to load countries.'}
+    onRetry={retryFetch} onUseFallback={loadStarterFallback} />;
 
   const comparedCountries = selectedCodes
     .map((code) => countries.find((c) => c.code === code))
@@ -103,10 +107,7 @@ export function ComparePage() {
         )}
       </Stack>
 
-      <SavedComparisons selectedCodes={selectedCodes} onOpen={(codes) => {
-        dispatchComparison({ type: 'SET_ALL', codes });
-        syncUrl(codes);
-      }} />
+      {status === 'success' && <CountryDataSource usingFallback={usingFallback} lastRefreshedAt={lastRefreshedAt} />}
 
       <Paper component="form" onSubmit={handleAddCountry} sx={{ p: 2, mb: 3 }}>
         <Stack
@@ -158,6 +159,12 @@ export function ComparePage() {
       {comparedCountries.length > 0 && (
         <ComparisonTable countries={comparedCountries} onRemove={handleRemove} />
       )}
+      <Box sx={{ mt: 3 }}>
+        <SavedComparisons selectedCodes={selectedCodes} onOpen={(codes) => {
+          dispatchComparison({ type: 'SET_ALL', codes });
+          syncUrl(codes);
+        }} />
+      </Box>
     </Box>
   );
 }

@@ -29,10 +29,11 @@ export function countriesRouter(prisma) {
       (!region || country.region.toLowerCase() === region) &&
       (!language || country.languages.some((value) => value.toLowerCase() === language)),
     ).sort((a, b) => a.commonName.localeCompare(b.commonName) || a.code.localeCompare(b.code));
-    const objects = countries.slice(offset, offset + limit);
+    const objects = countries.slice(offset, offset + limit).map(({ lastRefreshedAt: _lastRefreshedAt, ...country }) => country);
+    const lastRefreshedAt = allCountries[0].lastRefreshedAt ?? null;
     res.json({
       data: { objects, meta: { total: countries.length, count: objects.length, limit, offset,
-        more: offset + objects.length < countries.length } },
+        more: offset + objects.length < countries.length, lastRefreshedAt } },
     });
   });
   router.get('/:code', async (req, res) => {
@@ -45,7 +46,8 @@ export function countriesRouter(prisma) {
       }
       return res.status(404).json({ error: 'Country not found.' });
     }
-    res.json({ country });
+    const { lastRefreshedAt: _lastRefreshedAt, ...details } = country;
+    res.json({ country: details });
   });
   return router;
 }

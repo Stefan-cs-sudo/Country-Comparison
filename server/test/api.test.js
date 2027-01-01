@@ -8,10 +8,10 @@ let server;
 let base;
 const countries = [{
   code: 'FRA', commonName: 'France', officialName: 'French Republic',
-  capitals: ['Paris'], region: 'Europe', languages: ['French'],
+  capitals: ['Paris'], region: 'Europe', languages: ['French'], lastRefreshedAt: new Date('2026-12-30T12:00:00Z'),
 }, {
   code: 'JPN', commonName: 'Japan', officialName: 'Japan',
-  capitals: ['Tokyo'], region: 'Asia', languages: ['Japanese'],
+  capitals: ['Tokyo'], region: 'Asia', languages: ['Japanese'], lastRefreshedAt: new Date('2026-12-30T12:00:00Z'),
 }];
 const saved = new Map([
   ['JPN', { code: 'JPN', note: '', savedAt: new Date('2026-01-01T00:00:00.000Z'), position: 0 }],
@@ -63,6 +63,8 @@ test('pagination is validated and malformed JSON is reported', async () => {
 test('country search and details use the stored catalogue', async () => {
     const result = await (await fetch(`${base}/api/countries?q=tokyo&region=asia&language=japanese`)).json();
     assert.deepEqual(result.data.objects.map((country) => country.code), ['JPN']);
+    assert.equal(result.data.meta.lastRefreshedAt, '2026-12-30T12:00:00.000Z');
+    assert.equal('lastRefreshedAt' in result.data.objects[0], false);
     const detail = await (await fetch(`${base}/api/countries/fra`)).json();
     assert.equal(detail.country.commonName, 'France');
     assert.equal((await fetch(`${base}/api/countries/USA`)).status, 404);
@@ -88,29 +90,33 @@ test('sync fetches every page before replacing the stored catalogue', async () =
   };
   assert.equal(await syncCountries(prisma, load), 2);
   assert.deepEqual(offsets, [0, 1]);
-  assert.deepEqual(stored, countries);
+  assert.ok(stored[0].lastRefreshedAt instanceof Date);
+  assert.equal(stored[0].lastRefreshedAt, stored[1].lastRefreshedAt);
+  assert.deepEqual(stored.map(({ lastRefreshedAt, ...country }) => country),
+    countries.map(({ lastRefreshedAt, ...country }) => country));
+  const successfulSnapshot = stored;
 
   await assert.rejects(syncCountries(prisma, async (_limit, offset) => {
     if (offset > 0) throw new Error('Upstream unavailable');
     return { data: { objects: [countries[0]], meta: { count: 1, offset, more: true } } };
   }), /Upstream unavailable/);
-  assert.deepEqual(stored, countries);
+  assert.deepEqual(stored, successfulSnapshot);
   await assert.rejects(syncCountries(prisma, async () => ({
     data: { objects: [], meta: { count: 0, offset: 0, more: false } },
   })), /empty country catalogue/);
-  assert.deepEqual(stored, countries);
+  assert.deepEqual(stored, successfulSnapshot);
   await assert.rejects(syncCountries(prisma, async (_limit, offset) => ({
     data: { objects: [countries[0]], meta: { count: 1, offset, more: offset === 0 } },
   })), /duplicate country code/);
-  assert.deepEqual(stored, countries);
+  assert.deepEqual(stored, successfulSnapshot);
   await assert.rejects(syncCountries(prisma, async () => ({
     data: { objects: [countries[0]], meta: { count: 1, offset: 1, more: false } },
   })), /invalid pagination metadata/);
-  assert.deepEqual(stored, countries);
+  assert.deepEqual(stored, successfulSnapshot);
   await assert.rejects(syncCountries(prisma, async () => ({
     data: { objects: [countries[0]], meta: { count: 1, offset: 0, total: 2, more: false } },
   })), /incomplete country catalogue/);
-  assert.deepEqual(stored, countries);
+  assert.deepEqual(stored, successfulSnapshot);
 });
 
 test('sync counts uncoded records for pagination while excluding them from storage', async () => {
@@ -182,6 +188,13 @@ test('upstream records are normalized and alpha-2 codes are supported', () => {
     currencies: ['Euro (€)'], languages: ['French'],
   });
   assert.equal(normalizeCountry({ names: { common: 'Unknown' } }), null);
+  const missing = normalizeCountry({ names: { common: 'Example' }, codes: { alpha_3: 'EXA' } });
+  assert.equal(missing.population, null);
+  assert.equal(missing.areaKm2, null);
+  assert.equal(missing.densityPerKm2, null);
+  const zero = normalizeCountry({ codes: { alpha_3: 'EXA' }, population: 0, area: { kilometers: 1 } });
+  assert.equal(zero.population, 0);
+  assert.equal(zero.densityPerKm2, 0);
   const senegal = normalizeCountry({
     names: { common: 'Senegal', official: 'Republic of Senegal' },
     codes: { alpha_3: 'SEN' },

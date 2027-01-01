@@ -27,11 +27,21 @@ test('migrations preserve data and CRUD enforces relational membership', {
     const initial = await readFile(new URL('../prisma/migrations/20261224000000_init/migration.sql', import.meta.url), 'utf8');
     const upgrade = await readFile(new URL('../prisma/migrations/20261226000000_named_comparisons/migration.sql', import.meta.url), 'utf8');
     const countryCache = await readFile(new URL('../prisma/migrations/20261228000000_country_cache/migration.sql', import.meta.url), 'utf8');
+    const freshness = await readFile(new URL('../prisma/migrations/20261231000000_country_freshness/migration.sql', import.meta.url), 'utf8');
     await sql.query(initial);
     await sql.query(`INSERT INTO "SavedCountry" ("code", "note", "position") VALUES ('JPN', 'Trip', 0)`);
     await sql.query(`INSERT INTO "Comparison" ("id", "codes") VALUES (1, ARRAY['JPN', 'FRA'])`);
     await sql.query(upgrade);
     await sql.query(countryCache);
+    await sql.query(`INSERT INTO "countries"
+      ("code", "commonName", "officialName", "flagUrl", "flagAlt", "capitals",
+       "region", "subregion", "population", "areaKm2", "densityPerKm2", "currencies", "languages")
+      VALUES ('OLD', 'Old', 'Old', '', '', ARRAY[]::TEXT[], 'Other', 'N/A', 0, 0, NULL,
+        ARRAY[]::TEXT[], ARRAY[]::TEXT[])`);
+    await sql.query(freshness);
+    const old = await sql.query('SELECT "population", "areaKm2", "lastRefreshedAt" FROM "countries" WHERE "code" = $1', ['OLD']);
+    assert.deepEqual(old.rows[0], { population: null, areaKm2: null, lastRefreshedAt: null });
+    await sql.query('DELETE FROM "countries" WHERE "code" = $1', ['OLD']);
 
     prisma = new PrismaClient({ adapter: new PrismaPg({ connectionString }, { schema }) });
     server = createApp(prisma).listen(0, '127.0.0.1');
@@ -56,10 +66,15 @@ test('migrations preserve data and CRUD enforces relational membership', {
     });
     await syncCountries(prisma, page(country));
     assert.deepEqual((await (await request('/api/countries/JPN')).json()).country, country);
+    const firstRefresh = (await (await request('/api/countries')).json()).data.meta.lastRefreshedAt;
+    assert.ok(!Number.isNaN(Date.parse(firstRefresh)));
     await syncCountries(prisma, page({ ...country, population: 200 }));
     assert.equal((await (await request('/api/countries')).json()).data.objects[0].population, 200);
     await assert.rejects(syncCountries(prisma, async () => { throw new Error('API unavailable'); }));
     assert.equal((await (await request('/api/countries/JPN')).json()).country.population, 200);
+    const secondRefresh = (await (await request('/api/countries')).json()).data.meta.lastRefreshedAt;
+    await assert.rejects(syncCountries(prisma, async () => { throw new Error('API unavailable'); }));
+    assert.equal((await (await request('/api/countries')).json()).data.meta.lastRefreshedAt, secondRefresh);
     await assert.rejects(syncCountries(prisma, page({ ...country, commonName: null })));
     assert.equal((await (await request('/api/countries/JPN')).json()).country.population, 200);
 
